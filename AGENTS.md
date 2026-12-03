@@ -27,6 +27,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Por fazer
 
-- Demonstração «Colégio Pequenos Génios» (contas `escola.direccao`, `escola.secretaria`, `escola.professor`).
+- Demonstração em produção: correr `producao/01_demonstracao.sql` depois das migrações (confirmar o NIF e o código de isenção).
 - Avisos (Progressier: aplicação própria do BOSS Educação, chave só nos segredos das funções).
 - Portal do aluno e do encarregado (notas, faltas, propinas, fórum da turma).
