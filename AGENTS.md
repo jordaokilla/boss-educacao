@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## BOSS Educação
 
-- Aplicação do módulo BOSS Educação, em `educacao.boss.ao`. Segue as aplicações do restaurante e do hotel: os mesmos
+- Aplicação do módulo BOSS Educação, em `edu.boss.ao`. Segue as aplicações do restaurante e do hotel: os mesmos
   estilos (`app/globals.css`), a mesma `Moldura`, a mesma `Folha`, os mesmos estabelecimentos (`lib/casas.ts`).
 - Os dados vêm só das funções do esquema `educacao` (`lib/api.ts`; formas em `lib/tipos.ts`). As migrações estão no
   repositório `appbossao` (`supabase/migrations/*_educacao*.sql`). Nenhuma tabela se lê directamente.
