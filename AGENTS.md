@@ -1,0 +1,32 @@
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+## BOSS Educação
+
+- Aplicação do módulo BOSS Educação, em `educacao.boss.ao`. Segue as aplicações do restaurante e do hotel: os mesmos
+  estilos (`app/globals.css`), a mesma `Moldura`, a mesma `Folha`, os mesmos estabelecimentos (`lib/casas.ts`).
+- Os dados vêm só das funções do esquema `educacao` (`lib/api.ts`; formas em `lib/tipos.ts`). As migrações estão no
+  repositório `appbossao` (`supabase/migrations/*_educacao*.sql`). Nenhuma tabela se lê directamente.
+- Papéis: direcção (o dono e os gestores da empresa são sempre direcção), secretaria e professor. O professor só vê as
+  suas turmas, sem contactos nem dinheiro: um ecrã nunca mostra mais do que a função devolve.
+- Propinas: pagam-se pela ordem dos meses, com Factura-Recibo (o cliente do encarregado ou «Consumidor final»); as
+  bolsas de empresa facturam-se à empresa em Factura a crédito (30 dias). Os documentos ficam na Facturação do BOSS.
+- Notas de 0 a 20 por trimestre: avaliação contínua e prova, com o peso definido em Gestão › Escola (por exemplo 40/60).
+  Com o trimestre fechado, as notas e as chamadas já não mudam.
+- Dívidas: só se liga ao encarregado (`tel:`). A escola não envia mensagens a quem não a contactou primeiro.
+- Português de Angola formal, com palavras simples.
+- As provas da base correm em `base-de-testes/provas_*.mjs`, contra a base de testes, com as contas de
+  `02_dados_escola.sql` (a senha vem da variável `SENHA`, nunca fica no repositório).
+
+## Por fazer
+
+- Demonstração «Colégio Pequenos Génios» (contas `escola.direccao`, `escola.secretaria`, `escola.professor`).
+- Avisos (Progressier: aplicação própria do BOSS Educação, chave só nos segredos das funções).
+- Portal do aluno e do encarregado (notas, faltas, propinas, fórum da turma).
