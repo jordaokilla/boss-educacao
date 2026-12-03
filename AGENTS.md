@@ -30,3 +30,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Demonstração em produção: correr `producao/01_demonstracao.sql` depois das migrações (confirmar o NIF e o código de isenção).
 - Avisos (Progressier: aplicação própria do BOSS Educação, chave só nos segredos das funções).
 - Portal do aluno e do encarregado (notas, faltas, propinas, fórum da turma).
+
+## Produção
+
+- A aplicação está em `https://edu.boss.ao` (projecto Vercel `boss-educacao`, ramo `main`; o domínio é um CNAME no
+  Cloudflare, como o de `hotel.boss.ao`). As variáveis `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+  de produção apontam para a base do BOSS; sem elas, e nas pré-visualizações, a aplicação liga-se à base de testes.
+- A base do BOSS recebe as migrações `*_educacao*.sql` do repositório `appbossao` pela mesma ordem dos ficheiros.
+- Avisos (Progressier): quando existir a aplicação «BOSS Educação» no Progressier, o código dela vai para a variável
+  `NEXT_PUBLIC_PROGRESSIER_ID` de produção e a chave para os segredos das funções (`PROGRESSIER_EDUCACAO_API_KEY`), nunca
+  a do BOSS nem a de outro módulo.
