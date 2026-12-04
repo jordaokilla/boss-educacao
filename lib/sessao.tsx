@@ -1,10 +1,10 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { api, mensagem } from "./api";
+import { api, mensagem, portal } from "./api";
 import { supabase } from "./supabase";
 import { BASE_DE_TESTES } from "./config";
 import { porta } from "./segundoFactor";
-import type { Eu } from "./tipos";
+import type { Eu, PortalEu } from "./tipos";
 
 type Estado =
   | { fase: "a_carregar" }
@@ -14,12 +14,16 @@ type Estado =
   | { fase: "codigo"; userId: string; factorId?: string; smsPhone?: string }
   /** A conta é obrigada a ter segundo factor e ainda não o activou (faz-se em app.boss.ao). */
   | { fase: "activar_factor" }
-  | { fase: "pronto"; eu: Eu };
+  | { fase: "pronto"; eu: Eu }
+  /** Conta do portal (encarregado ou aluno): não é do BOSS e não abre os ecrãs da escola. */
+  | { fase: "portal"; eu: PortalEu };
 
 interface Sessao {
   estado: Estado;
   recarregar: () => Promise<void>;
   sair: () => Promise<void>;
+  /** Actualiza a conta do portal sem voltar a carregar a sessão (depois de mudar a senha). */
+  mudarPortal: (eu: PortalEu) => void;
 }
 
 const Ctx = createContext<Sessao | null>(null);
@@ -31,6 +35,10 @@ export function SessaoProvider({ children }: { children: React.ReactNode }) {
     const { data } = await supabase().auth.getSession();
     if (!data.session) return setEstado({ fase: "sem_sessao" });
     try {
+      // As contas do portal estão marcadas pela escola ao criá-las (só a chave de serviço escreve app_metadata).
+      if (data.session.user.app_metadata?.boss_portal === "educacao") {
+        return setEstado({ fase: "portal", eu: await portal.eu() });
+      }
       // A base de testes não tem o segundo factor do BOSS; em produção falha fechada.
       if (!BASE_DE_TESTES) {
         const p = await porta(data.session.user.id);
@@ -60,7 +68,9 @@ export function SessaoProvider({ children }: { children: React.ReactNode }) {
     setEstado({ fase: "sem_sessao" });
   }, []);
 
-  return <Ctx.Provider value={{ estado, recarregar, sair }}>{children}</Ctx.Provider>;
+  const mudarPortal = useCallback((eu: PortalEu) => setEstado({ fase: "portal", eu }), []);
+
+  return <Ctx.Provider value={{ estado, recarregar, sair, mudarPortal }}>{children}</Ctx.Provider>;
 }
 
 export function useSessao(): Sessao {

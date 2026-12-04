@@ -11,6 +11,7 @@ export function Inicio() {
   const router = useRouter();
   const destino =
     estado.fase === "sem_sessao" ? "/entrar"
+    : estado.fase === "portal" ? "/portal"
     // Com estabelecimentos e nenhum escolhido, o ecrã do dia pergunta primeiro em que casa a pessoa está.
     : estado.fase === "pronto" ? (estado.eu.activo && estado.eu.papel ? inicioDe(estado.eu) : estado.eu.gere_empresa && !precisaEscolherCasa(estado.eu) ? "/configurar" : "/hoje")
     : estado.fase === "erro" ? "/hoje"

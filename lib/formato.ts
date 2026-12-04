@@ -80,3 +80,14 @@ export function hora(iso: string | null | undefined): string {
 }
 
 export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/** Telemóvel angolano: 9 algarismos começados por 9 (aceita +244 e espaços). Igual ao do BOSS. */
+export function telemovel(texto: string): string | null {
+  let p = texto.replace(/\D/g, "");
+  if (p.startsWith("00244")) p = p.slice(5);
+  else if (p.startsWith("244") && p.length === 12) p = p.slice(3);
+  return /^9\d{8}$/.test(p) ? p : null;
+}
+
+/** «923 456 789». */
+export const telemovelBonito = (t: string) => `${t.slice(0, 3)} ${t.slice(3, 6)} ${t.slice(6)}`;

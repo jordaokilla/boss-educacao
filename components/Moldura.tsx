@@ -42,6 +42,7 @@ function Navegacao({ eu }: { eu: Eu }) {
     itens.push({ href: "/alunos", nome: "Alunos", activo: caminho === "/alunos" || caminho === "/aluno" || caminho === "/boletim" });
   }
   itens.push({ href: "/turmas", nome: "Turmas", activo: caminho === "/turmas" || caminho === "/turma" || caminho === "/chamada" || caminho === "/pauta" });
+  itens.push({ href: "/avisos", nome: "Avisos", activo: caminho === "/avisos" });
   if (eu.papel === "direccao") itens.push({ href: "/gestao", nome: "Gestão", activo: caminho.startsWith("/gestao") });
   if (itens.length < 2) return null;
   return (
@@ -70,11 +71,14 @@ export function Moldura({ papeis, children }: { papeis: Papel[]; children: (eu: 
   const semCasa = estado.fase === "pronto" && semEstabelecimento(estado.eu);
   const escolherCasa = estado.fase === "pronto" && !semCasa && precisaEscolherCasa(estado.eu);
   const porConfigurar = estado.fase === "pronto" && !escolherCasa && !estado.eu.activo && estado.eu.gere_empresa;
+  // Os encarregados e os alunos têm o seu portal: os ecrãs da escola não são para eles.
+  const doPortal = estado.fase === "portal";
   useEffect(() => {
     // Sem sessão (por exemplo, ao abrir o link de um aluno): depois de entrar volta a este ecrã.
     if (semSessao) router.replace(`/entrar?voltar=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     else if (porConfigurar) router.replace("/configurar");
-  }, [semSessao, porConfigurar, router]);
+    else if (doPortal) router.replace("/portal");
+  }, [semSessao, porConfigurar, doPortal, router]);
 
   if (estado.fase === "erro") {
     return (

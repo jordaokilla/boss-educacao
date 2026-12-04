@@ -2,6 +2,7 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { telemovel } from "@/lib/formato";
 import { BASE_DE_TESTES } from "@/lib/config";
 import { useSessao } from "@/lib/sessao";
 import { supabase } from "@/lib/supabase";
@@ -18,6 +19,19 @@ export function Entrar() {
   const [senha, setSenha] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // A escola (equipa, com a conta do BOSS) ou o portal (encarregado com o telefone, aluno com sigla.processo).
+  const [modo, setModo] = useState<"escola" | "portal">("escola");
+  useEffect(() => {
+    const pedido = new URLSearchParams(window.location.search).get("portal");
+    const guardado = localStorage.getItem("boss-entrar");
+    const m = pedido === "1" || (pedido === null && guardado === "portal") ? "portal" : "escola";
+    if (m === "portal") setTimeout(() => setModo("portal"), 0);
+  }, []);
+  const escolherModo = (m: "escola" | "portal") => {
+    setModo(m);
+    setErro(null);
+    localStorage.setItem("boss-entrar", m);
+  };
 
   // Sair a meio (do código ou de um erro) volta ao formulário limpo.
   const voltar = () => {
@@ -26,7 +40,7 @@ export function Entrar() {
     void sair();
   };
 
-  const destino = estado.fase === "pronto" ? (estado.eu.activo ? inicioDe(estado.eu) : "/hoje") : null;
+  const destino = estado.fase === "portal" ? "/portal" : estado.fase === "pronto" ? (estado.eu.activo ? inicioDe(estado.eu) : "/hoje") : null;
   const activo = estado.fase === "pronto" && estado.eu.activo;
   useEffect(() => {
     if (!destino) return;
@@ -62,7 +76,8 @@ export function Entrar() {
   }
   if (estado.fase === "erro") {
     return (
-      <Aviso titulo="Não foi possível confirmar a sua sessão" texto="Verifique a ligação à Internet e tente novamente, ou saia e volte a entrar.">
+      <Aviso titulo="Não foi possível confirmar a sua sessão"
+        texto={/cortado|não é do portal/.test(estado.erro) ? `${estado.erro} Fale com a secretaria da escola.` : "Verifique a ligação à Internet e tente novamente, ou saia e volte a entrar."}>
         <button type="button" className="btn btn-primary" onClick={recarregar}>Tentar de novo</button>
         <button type="button" className="btn btn-ghost" onClick={voltar}>Sair</button>
       </Aviso>
@@ -78,12 +93,21 @@ export function Entrar() {
           e.preventDefault();
           setErro(null);
           setOcupado(true);
-          // Como no BOSS: quem entra por nome de utilizador (sem email) tem um endereço interno.
           const quem = email.trim();
-          const endereco = quem.includes("@") ? quem : `${quem.toLowerCase()}@interno.local`;
+          let endereco: string;
+          if (modo === "portal") {
+            // O encarregado entra com o telefone; o aluno com sigla.processo (por exemplo, pg.123).
+            const tel = telemovel(quem);
+            endereco = tel ? `${tel}@encarregado.interno.local` : `${quem.toLowerCase().replace(/\s/g, "")}@aluno.interno.local`;
+          } else {
+            // Como no BOSS: quem entra por nome de utilizador (sem email) tem um endereço interno.
+            endereco = quem.includes("@") ? quem : `${quem.toLowerCase()}@interno.local`;
+          }
           const { error } = await supabase().auth.signInWithPassword({ email: endereco, password: senha });
           if (error) {
-            setErro(/invalid/i.test(error.message) ? "Email, nome de utilizador ou palavra-passe incorrectos." : "Não foi possível entrar. Tente de novo.");
+            setErro(!/invalid/i.test(error.message) ? "Não foi possível entrar. Tente de novo."
+              : modo === "portal" ? "Telefone, utilizador ou senha incorrectos."
+              : "Email, nome de utilizador ou palavra-passe incorrectos.");
             setOcupado(false);
           }
         }}
@@ -92,23 +116,36 @@ export function Entrar() {
           <Image src="/boss.png" alt="BOSS" width={96} height={96} className="h-11 w-11 rounded-xl" priority />
           <div>
             <h1 className="h-title leading-tight">BOSS Educação</h1>
-            <p className="text-sm text-muted">Entre com a sua conta do BOSS.</p>
+            <p className="text-sm text-muted">{modo === "portal" ? "Portal do encarregado e do aluno." : "Entre com a sua conta do BOSS."}</p>
           </div>
+        </div>
+        <div role="tablist" aria-label="Quem está a entrar" className="grid grid-cols-2 gap-1 rounded-xl bg-divider p-1">
+          {([["escola", "Escola"], ["portal", "Encarregado ou aluno"]] as const).map(([v, nome]) => (
+            <button key={v} type="button" role="tab" aria-selected={modo === v} onClick={() => escolherModo(v)}
+              className={`min-h-10 rounded-lg px-2 text-sm font-semibold ${modo === v ? "bg-surface text-ink shadow-sm" : "text-muted"}`}>
+              {nome}
+            </button>
+          ))}
         </div>
         {BASE_DE_TESTES && <p className="rounded-lg bg-divider px-3 py-2 text-xs text-muted">Base de testes: use as contas de teste, não a sua conta real do BOSS.</p>}
         <div>
-          <label className="field-label" htmlFor="e-email">Email ou nome de utilizador</label>
-          <input id="e-email" className="field" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <label className="field-label" htmlFor="e-email">{modo === "portal" ? "Telefone (encarregado) ou utilizador (aluno)" : "Email ou nome de utilizador"}</label>
+          <input id="e-email" className="field" type="text" inputMode={modo === "portal" ? "text" : "email"} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username"
+            placeholder={modo === "portal" ? "923 456 789 ou pg.123" : undefined} value={email} onChange={(e) => setEmail(e.target.value)} required />
         </div>
         <div>
-          <label className="field-label" htmlFor="e-senha">Palavra-passe</label>
+          <label className="field-label" htmlFor="e-senha">{modo === "portal" ? "Senha" : "Palavra-passe"}</label>
           <CampoSenha id="e-senha" value={senha} onChange={setSenha} required />
         </div>
         {erro && <p className="text-sm font-medium text-danger" role="alert">{erro}</p>}
         <button type="submit" className="btn btn-primary w-full" disabled={ocupado || estado.fase === "a_carregar"}>
           {ocupado ? "A entrar…" : "Entrar"}
         </button>
-        <p className="text-xs text-muted">É a mesma conta que usa em app.boss.ao. Se se esqueceu da palavra-passe, recupere-a lá.</p>
+        <p className="text-xs text-muted">
+          {modo === "portal"
+            ? "A escola entrega-lhe uma ficha de acesso com a senha provisória. Se se esqueceu da senha, peça uma nova na secretaria da escola."
+            : "É a mesma conta que usa em app.boss.ao. Se se esqueceu da palavra-passe, recupere-a lá."}
+        </p>
       </form>
     </div>
   );

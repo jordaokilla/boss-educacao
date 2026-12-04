@@ -287,3 +287,144 @@ export interface Boletim {
   }[];
   faltas: Faltas["total"];
 }
+
+// --- portal do encarregado e do aluno (migrações *_educacao_portal.sql e *_educacao_forum.sql)
+
+export type TipoPortal = "encarregado" | "aluno";
+
+export interface ContaPortal {
+  login: string;
+  activo: boolean;
+  ultima_entrada: string | null;
+  deve_mudar_senha: boolean;
+  dado_em: string;
+  cortado_em?: string | null;
+  outras_escolas?: number;
+}
+
+/** O acesso ao portal de um aluno e do encarregado, na ficha do aluno. */
+export interface AcessosPortal {
+  sigla: string | null;
+  encarregado: { id: string; nome: string; telefone: string | null; telefone_valido: boolean; conta: ContaPortal | null; conta_existente: boolean } | null;
+  aluno: { pode: boolean; login: string | null; conta: ContaPortal | null };
+}
+
+/** A resposta da função `educacao-portal` (dar o acesso ou repor a senha). */
+export interface AcessoDado {
+  tipo: TipoPortal;
+  login: string;
+  nome: string;
+  escola: string;
+  /** A senha provisória; nula quando o telefone já tinha conta (o encarregado entra com a senha que já usa). */
+  senha: string | null;
+  ja_tinha_conta: boolean;
+  acessos: AcessosPortal;
+}
+
+export interface Educando {
+  id: string;
+  nome: string;
+  processo: number;
+  sexo: "f" | "m" | null;
+  escola: { id: string; nome: string; telefone: string | null };
+  turma: { id: string; nome: string; turno: Turno; ano: string; numero: number | null } | null;
+}
+
+export interface PortalEu {
+  tipo: TipoPortal;
+  login: string;
+  nome: string | null;
+  deve_mudar_senha: boolean;
+  educandos: Educando[];
+}
+
+export interface TotalFaltas { faltas: number; justificadas: number; atrasos: number }
+
+export interface ResumoPortal {
+  aluno: { id: string; nome: string; processo: number };
+  escola: string;
+  turma: { nome: string; turno: Turno; sala: string | null; numero: number | null; estado: EstadoMatricula; director: string | null } | null;
+  trimestre: { numero: number; inicio: string; fim: string } | null;
+  faltas: TotalFaltas | null;
+  ultimas_faltas: { dia: string; disciplina: string | null; estado: Exclude<Marca, "presente"> }[];
+  boletim: boolean;
+  /** Só na conta do encarregado. */
+  propinas: { em_divida: number; meses_em_divida: number; proxima: { descricao: string; valor: number; vencimento: string } | null; bolsa: string | null } | null;
+}
+
+export interface FaltasPortal {
+  total: TotalFaltas | null;
+  lista: { dia: string; disciplina: string | null; estado: Exclude<Marca, "presente">; trimestre: number }[];
+}
+
+export interface BoletimGuardado {
+  escola: string;
+  ano: string;
+  aluno: { nome: string; processo: number; numero: number | null };
+  turma: string;
+  turno: Turno;
+  director: string | null;
+  trimestres: { numero: number; faltas: TotalFaltas; fechado_em: string }[];
+  disciplinas: { nome: string; sigla: string | null; notas: { trimestre: number; classificacao: number | null }[]; media: number | null }[];
+}
+
+export interface BoletimPortal {
+  boletim: BoletimGuardado | null;
+  ano_id: string | null;
+  guardado_em: string | null;
+  anos: { id: string; nome: string }[];
+}
+
+export interface PropinasPortal {
+  escola: { nome: string; dia_limite: number; multa_percent: number; telefone: string | null };
+  bolsa: string | null;
+  cobrancas: { tipo: "matricula" | "propina"; mes: string | null; descricao: string; valor: number; desconto_percent: number; vencimento: string; estado: EstadoCobranca; atrasada: boolean; multa: number; bolsa: string | null; recibo: string | null }[];
+  em_divida: number;
+  recibos: { numero: string | null; tipo: "FR" | "FT"; data: string; total: number; linhas: string[]; invoice_id: string | null; token: string | null }[];
+}
+
+export type ParaAviso = "encarregados" | "alunos" | "todos";
+
+export interface AvisoEscola {
+  id: string;
+  titulo: string;
+  texto: string;
+  para: ParaAviso;
+  turma: { id: string; nome: string } | null;
+  autor: string;
+  autor_id?: string | null;
+  data: string;
+}
+
+export type EspacoForum = "encarregados" | "alunos";
+export type AutorForum = "escola" | "encarregado" | "aluno";
+
+export interface TopicoForum {
+  id: string;
+  titulo: string;
+  texto: string;
+  autor: string;
+  autor_tipo: AutorForum;
+  meu: boolean;
+  data: string;
+  ultima: string;
+  respostas: number;
+  fechado: boolean;
+  oculto: boolean;
+}
+
+export interface EuForum { nome: string; tipo: AutorForum; moderador: boolean }
+
+export interface Forum {
+  turma: { id: string; nome: string };
+  espaco: EspacoForum;
+  eu: EuForum;
+  topicos: TopicoForum[];
+}
+
+export interface Conversa extends TopicoForum {
+  turma_id: string;
+  espaco: EspacoForum;
+  eu: EuForum;
+  mensagens: { id: string; texto: string; autor: string; autor_tipo: AutorForum; meu: boolean; data: string; oculto: boolean }[];
+}

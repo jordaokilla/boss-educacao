@@ -22,6 +22,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   Com o trimestre fechado, as notas e as chamadas já não mudam.
 - Dívidas: só se liga ao encarregado (`tel:`). A escola não envia mensagens a quem não a contactou primeiro.
 - Português de Angola formal, com palavras simples.
+- Portal do encarregado e do aluno (`/portal`, `components/portal/`): contas próprias, criadas pela função
+  `educacao-portal` (appbossao) com `app_metadata.boss_portal = 'educacao'`; a guarda em `public.handle_new_user` não
+  lhes cria empresa no BOSS. O encarregado entra com o telefone (uma conta para todos os educandos, mesmo de escolas
+  diferentes); o aluno, a partir da 7.ª classe, com `sigla.processo`, e não vê propinas. A senha provisória só aparece
+  na ficha de acesso (aba «Portal» da ficha do aluno) e nunca fica guardada; a secretaria repõe-na. Sem SMS nem WhatsApp.
+- Avisos e fórum da turma: ecrã `/avisos` da escola; o fórum é moderado pela direcção, secretaria e director de turma.
 - As provas da base correm em `base-de-testes/provas_*.mjs`, contra a base de testes, com as contas de
   `02_dados_escola.sql` (a senha vem da variável `SENHA`, nunca fica no repositório).
 
@@ -29,7 +35,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Demonstração em produção: correr `producao/01_demonstracao.sql` depois das migrações (confirmar o NIF e o código de isenção).
 - Avisos (Progressier: aplicação própria do BOSS Educação, chave só nos segredos das funções).
-- Portal do aluno e do encarregado (notas, faltas, propinas, fórum da turma).
+- Portal em produção: migrações `20270216090000_educacao_portal.sql` e `20270217090000_educacao_forum.sql`, função
+  `educacao-portal`, e só depois a aplicação (o ramo `portal` entra no `main`). Contas de demonstração do portal no
+  «Colégio Pequenos Génios».
 
 ## Produção
 

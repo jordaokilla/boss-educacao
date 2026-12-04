@@ -1,6 +1,8 @@
 "use client";
 import { supabase } from "./supabase";
 import type {
+  AcessoDado, AcessosPortal, AvisoEscola, BoletimPortal, Conversa, EspacoForum, FaltasPortal, Forum, ParaAviso, PortalEu,
+  PropinasPortal, ResumoPortal, TipoPortal,
   Aluno, AlunoDaTurma, AnoLectivo, Bolsa, Boletim, Chamada, Classe, Cliente, ContaAluno, Disciplina, Divida, DocIdent,
   EncarregadoEncontrado, EstadoTrimestre, Eu, Faltas, Fecho, FechoGuardado, Forma, Marca, MembroEquipa, Nivel, Pagamento,
   Painel, Papel, Pauta, PautaTurma, Pessoa, ProdutoBoss, TipoEscola, Turma, Turno,
@@ -123,4 +125,48 @@ export const api = {
   trimestreFechar: (trimestre: string, mesmoAssim = false) => rpc<EstadoTrimestre>("trimestre_fechar", { p_trimestre: trimestre, p_mesmo_assim: mesmoAssim }),
   trimestreReabrir: (trimestre: string, motivo: string) => rpc<EstadoTrimestre>("trimestre_reabrir", { p_trimestre: trimestre, p_motivo: motivo }),
   boletim: (aluno: string, ano?: string | null) => rpc<Boletim>("boletim", { p_aluno: aluno, p_ano: ano ?? null }),
+
+  // --- acesso ao portal (ficha do aluno)
+  portalAcessos: (aluno: string) => rpc<AcessosPortal>("portal_acessos", { p_aluno: aluno }),
+  /** Dá o acesso ou repõe a senha: a conta nasce na função `educacao-portal` (chave de serviço). */
+  portalDar: async (accao: "dar" | "repor", tipo: TipoPortal, aluno: string): Promise<AcessoDado> => {
+    const { data, error } = await supabase().functions.invoke("educacao-portal", { body: { accao, tipo, aluno } });
+    if (error) {
+      let texto = "";
+      try {
+        const ctx = (error as { context?: Response }).context;
+        texto = ctx ? ((await ctx.json()) as { error?: string }).error ?? "" : "";
+      } catch {
+        // sem corpo legível
+      }
+      throw new Error(texto || mensagem(error));
+    }
+    return data as AcessoDado;
+  },
+  portalCortar: (tipo: TipoPortal, aluno: string) => rpc<AcessosPortal>("portal_cortar", { p_tipo: tipo, p_aluno: aluno }),
+  portalReabrir: (tipo: TipoPortal, aluno: string) => rpc<AcessosPortal>("portal_reabrir", { p_tipo: tipo, p_aluno: aluno }),
+
+  // --- avisos e fórum (a escola; o fórum também serve o portal)
+  avisos: (turma?: string | null) => rpc<AvisoEscola[]>("avisos", { p_turma: turma ?? null }),
+  avisoPublicar: (p: { turma_id: string | null; para: ParaAviso; titulo: string; texto: string }) => rpc<AvisoEscola>("aviso_publicar", { p }),
+  avisoApagar: (aviso: string) => rpc<void>("aviso_apagar", { p_aviso: aviso }),
+  forum: (turma: string, espaco: EspacoForum) => rpc<Forum>("forum", { p_turma: turma, p_espaco: espaco }),
+  forumTopico: (topico: string) => rpc<Conversa>("forum_topico", { p_topico: topico }),
+  forumNovo: (turma: string, espaco: EspacoForum, titulo: string, texto: string) =>
+    rpc<Conversa>("forum_escrever", { p: { turma_id: turma, espaco, titulo, texto } }),
+  forumResponder: (topico: string, texto: string) => rpc<Conversa>("forum_escrever", { p: { topico_id: topico, texto } }),
+  forumOcultar: (tipo: "topico" | "resposta", id: string, ocultar = true) =>
+    rpc<Conversa | { ok: true }>("forum_ocultar", { p_tipo: tipo, p_id: id, p_ocultar: ocultar }),
+  forumFechar: (topico: string, fechado: boolean) => rpc<Conversa>("forum_fechar", { p_topico: topico, p_fechado: fechado }),
+};
+
+/** O portal do encarregado e do aluno: só lê o que é dos seus educandos. */
+export const portal = {
+  eu: () => rpc<PortalEu>("portal_eu"),
+  senhaMudada: () => rpc<void>("portal_senha_mudada"),
+  resumo: (aluno: string) => rpc<ResumoPortal>("portal_resumo", { p_aluno: aluno }),
+  faltas: (aluno: string) => rpc<FaltasPortal>("portal_faltas", { p_aluno: aluno }),
+  boletim: (aluno: string, ano?: string | null) => rpc<BoletimPortal>("portal_boletim", { p_aluno: aluno, p_ano: ano ?? null }),
+  propinas: (aluno: string) => rpc<PropinasPortal>("portal_propinas", { p_aluno: aluno }),
+  avisos: (aluno: string) => rpc<AvisoEscola[]>("portal_avisos", { p_aluno: aluno }),
 };

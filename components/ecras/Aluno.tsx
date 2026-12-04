@@ -10,6 +10,7 @@ import { Carregar, Moldura } from "@/components/Moldura";
 import { Folha } from "@/components/Folha";
 import { FichaAluno } from "@/components/FichaAluno";
 import { BotaoTalao } from "@/components/BotaoTalao";
+import { AcessoPortal } from "@/components/AcessoPortal";
 import { Erro, ErroDeCarga, Escolha, EstadoCobrancaPill, MarcaPill, useAccao, useCarga } from "@/components/comum";
 
 const FORMAS = (Object.keys(FORMA) as Forma[]).map((f) => ({ v: f, nome: FORMA[f] }));
@@ -680,6 +681,7 @@ const ABAS = [
   { v: "conta", nome: "Conta" },
   { v: "matricula", nome: "Matrícula e ficha" },
   { v: "faltas", nome: "Faltas" },
+  { v: "portal", nome: "Portal" },
 ] as const;
 type Aba = (typeof ABAS)[number]["v"];
 
@@ -724,6 +726,7 @@ function Aluno({ eu }: { eu: Eu }) {
       {aba === "conta" && <Conta eu={eu} aluno={a} />}
       {aba === "matricula" && <Matricula eu={eu} aluno={a} onMudou={(n) => setDados({ ...a, ...n })} />}
       {aba === "faltas" && <Faltas eu={eu} aluno={a} />}
+      {aba === "portal" && <AcessoPortal aluno={a} />}
     </div>
   );
 }
