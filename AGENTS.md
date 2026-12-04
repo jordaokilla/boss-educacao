@@ -29,6 +29,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   diferentes); o aluno, a partir da 7.ª classe, com `sigla.processo`, e não vê propinas. A senha provisória só aparece
   na ficha de acesso (aba «Portal» da ficha do aluno) e nunca fica guardada; a secretaria repõe-na. Sem SMS nem WhatsApp.
 - Avisos e fórum da turma: ecrã `/avisos` da escola; o fórum é moderado pela direcção, secretaria e director de turma.
+- Portal na demonstração («Colégio Pequenos Génios»): a encarregada Grace Mendes (telefone 900 331 837, mãe da Juliana,
+  3.ª A, e do Rafael, 4.ª B) entra em «Encarregado ou aluno» com a senha das outras contas da demonstração. A conta está
+  em `educacao.demo_contas` (personagem `encarregado`); depois de cada reposição, `educacao._demo_portal` volta a ligá-la
+  aos educandos, repõe a senha e escreve os avisos e a conversa de exemplo. A demonstração não se repõe enquanto alguém
+  usa o portal, os avisos ou o fórum (45 minutos). Só vai até à 4.ª classe (sem conta de aluno) e não tem trimestres
+  fechados (o boletim ainda não aparece).
 - As provas da base correm em `base-de-testes/provas_*.mjs`, contra a base de testes, com as contas de
   `02_dados_escola.sql` (a senha vem da variável `SENHA`, nunca fica no repositório).
 
@@ -36,7 +42,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Demonstração em produção: correr `producao/01_demonstracao.sql` depois das migrações (confirmar o NIF e o código de isenção).
 - Avisos (Progressier: aplicação própria do BOSS Educação, chave só nos segredos das funções).
-- Contas de demonstração do portal no «Colégio Pequenos Génios» (o `_demo_repor` recria os alunos e apaga as ligações).
 
 ## Produção
 
