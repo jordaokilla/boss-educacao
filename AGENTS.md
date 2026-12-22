@@ -63,6 +63,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   abrirem. Só se guarda o necessário (número, nome, marcas e notas): nunca contactos, encarregados ou dinheiro, nem as
   notas das faltas (motivos de justificação). Tudo sai do aparelho ao sair da conta.
 - A chamada e as notas vão sempre pelas funções `educacao.chamada_sem_rede` e `educacao.notas_sem_rede` (migração
-  `20270421090000_educacao_sem_rede.sql` no appbossao), com ou sem internet: recusam repetidos pelo número do envio e,
+  `20270422090000_educacao_sem_rede.sql` no appbossao), com ou sem internet: recusam repetidos pelo número do envio e,
   quando alguém guardou depois no BOSS, fica o mais recente e a faixa avisa.
 - A prova no navegador está em `base-de-testes/sem-rede/provas_navegador.mjs` e não toca em nenhuma base.
