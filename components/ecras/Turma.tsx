@@ -8,19 +8,23 @@ import { TURNO } from "@/lib/formato";
 import { trimestreDeHoje, trimestresDoAno } from "@/lib/trimestres";
 import type { Eu, Turma as TTurma } from "@/lib/tipos";
 import { Carregar, Moldura } from "@/components/Moldura";
-import { Classificacao, ErroDeCarga, useCarga } from "@/components/comum";
+import { AvisoCopia, Classificacao, ErroDeCarga, useCarga } from "@/components/comum";
+import { CHAVES } from "@/lib/semRede";
 
 function Alunos({ eu, turma }: { eu: Eu; turma: TTurma }) {
   const professor = eu.papel === "professor";
-  const { dados, erro, recarregar } = useCarga(
+  const { dados, erro, recarregar, copiaEm } = useCarga(
     async () => (professor ? api.alunosDaTurma(turma.id) : (await api.alunos(null, turma.id)).map((a) => ({ id: a.id, processo: a.processo, nome: a.nome, numero: a.matricula?.numero ?? null, sexo: a.sexo }))),
     [turma.id, professor],
+    CHAVES.alunos(turma.id),
   );
   if (erro && !dados) return <ErroDeCarga erro={erro} onTentar={recarregar} />;
   if (!dados) return <Carregar />;
   if (dados.length === 0) return <p className="text-sm text-muted">Ainda não há alunos matriculados nesta turma.</p>;
   const lista = [...dados].sort((a, b) => (a.numero ?? 999) - (b.numero ?? 999));
   return (
+    <>
+    <AvisoCopia em={copiaEm} />
     <ul className="divide-y divide-line rounded-2xl border border-line bg-surface">
       {lista.map((a) => {
         const corpo = (
@@ -41,6 +45,7 @@ function Alunos({ eu, turma }: { eu: Eu; turma: TTurma }) {
         );
       })}
     </ul>
+    </>
   );
 }
 
@@ -74,7 +79,7 @@ function Disciplinas({ eu, turma }: { eu: Eu; turma: TTurma }) {
 
 /** Pauta da turma num trimestre: todas as disciplinas, as negativas e as faltas (direcção, secretaria e director de turma). */
 function PautaDaTurma({ turma }: { turma: TTurma }) {
-  const anos = useCarga(() => api.anos(), []);
+  const anos = useCarga(() => api.anos(), [], CHAVES.anos);
   const trimestres = trimestresDoAno(anos.dados);
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const tri = escolhido ?? trimestreDeHoje(trimestres)?.id ?? null;
@@ -149,7 +154,7 @@ function Turma({ eu }: { eu: Eu }) {
   const params = useSearchParams();
   const router = useRouter();
   const id = params.get("t") ?? "";
-  const { dados, erro, recarregar } = useCarga(() => api.turmas(), []);
+  const { dados, erro, recarregar } = useCarga(() => api.turmas(), [], CHAVES.turmas);
   const [aba, setAba] = useState<Aba>((params.get("aba") as Aba | null) ?? "alunos");
   if (erro && !dados) return <ErroDeCarga erro={erro} onTentar={recarregar} />;
   if (!dados) return <Carregar />;

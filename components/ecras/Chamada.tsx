@@ -1,13 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { api } from "@/lib/api";
 import { MARCA, diaSemana, hojeEmLuanda, hora, plural, somaDias } from "@/lib/formato";
 import type { Chamada as TChamada, Eu, Marca } from "@/lib/tipos";
 import { Carregar, Moldura } from "@/components/Moldura";
-import { Erro, ErroDeCarga, useAccao, useCarga } from "@/components/comum";
+import { AvisoCopia, Erro, ErroDeCarga, useAccao, useCarga, useCargaComCopia } from "@/components/comum";
+import { CHAVES, chamadaPorEnviar, comPendentesChamada, guardarChamada, lerChamada } from "@/lib/semRede";
+import { useFila } from "@/lib/sem-rede/react";
 
 const COR: Record<Marca, string> = {
   presente: "border-line bg-surface",
@@ -24,19 +26,33 @@ function Chamada({ eu }: { eu: Eu }) {
   const hoje = hojeEmLuanda();
   const dia = params.get("dia") ?? hoje;
   const disciplina = params.get("d") || null;
-  const turmas = useCarga(() => api.turmas(), []);
-  const { dados: c, erro, recarregar, setDados } = useCarga(() => api.chamada(turma, dia, disciplina), [turma, dia, disciplina]);
+  const turmas = useCarga(() => api.turmas(), [], CHAVES.turmas);
+  // Sem internet, a chamada vem da cópia do aparelho; a que está por enviar aparece já aplicada.
+  const { dados: base, erro, recarregar, setDados, copiaEm } = useCargaComCopia(() => lerChamada(turma, dia, disciplina), [turma, dia, disciplina]);
+  const fila = useFila();
+  const pendente = chamadaPorEnviar(turma, dia, disciplina, fila);
+  const c = base ? comPendentesChamada(base, disciplina, fila) : null;
   const [marcas, setMarcas] = useState<Record<string, { estado: Marca; nota: string | null }>>({});
   const [mudou, setMudou] = useState(false);
-  const [guardado, setGuardado] = useState(false);
+  const [guardado, setGuardado] = useState<"servidor" | "aparelho" | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const acc = useAccao();
-  // Quando chega uma chamada nova (outro dia, ou a que se acabou de guardar), as marcas partem dela.
-  const [vinda, setVinda] = useState<TChamada | null>(null);
-  if (c && c !== vinda) {
-    setVinda(c);
+  // Quando chega uma chamada nova (outro dia, a que se acabou de guardar, ou a guardada no aparelho), as marcas partem dela.
+  const [vinda, setVinda] = useState<{ base: TChamada | null; pendente: string | null }>({ base: null, pendente: null });
+  if (base && c && (base !== vinda.base || (pendente && pendente.id !== vinda.pendente))) {
+    setVinda({ base, pendente: pendente?.id ?? null });
     setMarcas(Object.fromEntries(c.alunos.map((a) => [a.matricula_id, { estado: a.estado, nota: a.nota }])));
     setMudou(false);
   }
+  // A chamada guardada no aparelho chegou ao BOSS: volta a ler a do servidor.
+  const tinhaPendente = useRef(!!pendente);
+  useEffect(() => {
+    if (tinhaPendente.current && !pendente) {
+      setGuardado((g) => (g === "aparelho" ? null : g));
+      void recarregar();
+    }
+    tinhaPendente.current = !!pendente;
+  }, [pendente, recarregar]);
 
   const t = turmas.dados?.find((x) => x.id === turma);
   const director = t?.director_id === eu.user_id;
@@ -45,7 +61,8 @@ function Chamada({ eu }: { eu: Eu }) {
     const q = new URLSearchParams({ t: turma, dia: p.dia ?? dia });
     const d = p.d === undefined ? disciplina : p.d;
     if (d) q.set("d", d);
-    setGuardado(false);
+    setGuardado(null);
+    setAviso(null);
     router.replace(`/chamada?${q}`, { scroll: false });
   };
   // A ordem ao tocar: presente → falta → atraso (→ justificada, para quem justifica) → presente.
@@ -57,7 +74,8 @@ function Chamada({ eu }: { eu: Eu }) {
     const i = ciclo.indexOf(actual);
     setMarcas({ ...marcas, [m]: { estado: ciclo[(i + 1) % ciclo.length], nota: marcas[m]?.nota ?? null } });
     setMudou(true);
-    setGuardado(false);
+    setGuardado(null);
+    setAviso(null);
   };
 
   if (!turma) return <ErroDeCarga erro="Escolha a turma." onTentar={() => router.push("/turmas")} />;
@@ -92,9 +110,10 @@ function Chamada({ eu }: { eu: Eu }) {
         </select>
       )}
 
+      <AvisoCopia em={copiaEm} />
       <p className="text-sm text-muted">
         {diaSemana(dia)}{c.trimestre && ` · ${c.trimestre.numero}.º trimestre`}
-        {c.feita ? ` · feita por ${c.feita_por ?? "—"} às ${hora(c.feita_em)}` : " · ainda não foi feita"}
+        {pendente ? ` · guardada neste aparelho às ${hora(pendente.feita_em)}, por enviar` : c.feita ? ` · feita por ${c.feita_por ?? "—"} às ${hora(c.feita_em)}` : " · ainda não foi feita"}
       </p>
       {fechado && <p className="rounded-xl bg-divider px-4 py-3 text-sm">O {c.trimestre?.numero}.º trimestre está fechado: a chamada já não muda.</p>}
       {foraDosTrimestres && <p className="rounded-xl bg-divider px-4 py-3 text-sm">Este dia não está em nenhum trimestre do ano lectivo.</p>}
@@ -133,7 +152,9 @@ function Chamada({ eu }: { eu: Eu }) {
           <div className="container-x flex items-center gap-3 py-3">
             <p className="min-w-0 flex-1 text-sm">
               <strong>{c.alunos.length - conta("falta") - conta("justificada")}</strong> presentes · {plural(conta("falta"), "falta", "faltas")} · {plural(conta("atraso"), "atraso", "atrasos")}
-              {guardado && <span className="block font-semibold text-success">Chamada guardada.</span>}
+              {guardado === "servidor" && !aviso && <span className="block font-semibold text-success">Chamada guardada.</span>}
+              {guardado === "aparelho" && <span className="block font-semibold text-accent-text">Guardada neste aparelho. Segue para o BOSS quando a ligação voltar.</span>}
+              {aviso && <span className="block font-semibold text-accent-text">{aviso}</span>}
             </p>
             <button
               type="button"
@@ -141,8 +162,13 @@ function Chamada({ eu }: { eu: Eu }) {
               disabled={acc.ocupado || (c.feita && !mudou) || (eu.papel === "professor" && !director && !disciplina && disciplinas.length > 0)}
               onClick={async () => {
                 const marcados = lista.filter(([, v]) => v.estado !== "presente").map(([id, v]) => ({ matricula_id: id, estado: v.estado as Exclude<Marca, "presente">, nota: v.nota }));
-                const r: TChamada | null = await acc.fazer(() => api.chamadaGuardar(turma, dia, disciplina, marcados));
-                if (r) { setDados(r); setGuardado(true); }
+                const r = await acc.fazer(() => guardarChamada({ turma, dia, disciplina, marcados }, { turma: c.turma, disciplina: c.disciplina }));
+                if (!r) return;
+                if (!r.resposta) return setGuardado("aparelho");
+                if (r.resposta.estado === "recusado") return acc.setErro(r.resposta.mensagem ?? "A chamada não ficou guardada.");
+                if (r.chamada) setDados(r.chamada);
+                setGuardado("servidor");
+                setAviso(r.resposta.estado === "aviso" ? r.resposta.mensagem ?? null : null);
               }}
             >
               {acc.ocupado ? "A guardar…" : c.feita ? "Guardar alterações" : "Guardar a chamada"}

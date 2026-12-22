@@ -428,3 +428,15 @@ export interface Conversa extends TopicoForum {
   eu: EuForum;
   mensagens: { id: string; texto: string; autor: string; autor_tipo: AutorForum; meu: boolean; data: string; oculto: boolean }[];
 }
+
+/** A resposta de uma função *_sem_rede (chamada ou notas feitas no aparelho, talvez sem internet). */
+export interface RespostaSemRede {
+  envio: string;
+  accao: "chamada" | "notas";
+  /** feito: ficou como se fez; ultrapassado: alguém guardou depois e ficou o mais recente (no todo ou em parte); recusado: não ficou. */
+  estado: "feito" | "ultrapassado" | "recusado";
+  mensagem: string | null;
+  feita_em: string;
+  recebido_em: string;
+  repetido: boolean;
+}

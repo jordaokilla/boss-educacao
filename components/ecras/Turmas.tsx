@@ -5,11 +5,12 @@ import { api } from "@/lib/api";
 import { TURNO } from "@/lib/formato";
 import type { Eu } from "@/lib/tipos";
 import { Carregar, Moldura } from "@/components/Moldura";
-import { ErroDeCarga, useCarga } from "@/components/comum";
+import { AvisoCopia, ErroDeCarga, useCarga } from "@/components/comum";
+import { CHAVES } from "@/lib/semRede";
 
 /** As turmas do ano lectivo. O professor vê só as suas, com as disciplinas que dá. */
 function Turmas({ eu }: { eu: Eu }) {
-  const { dados, erro, recarregar } = useCarga(() => api.turmas(), []);
+  const { dados, erro, recarregar, copiaEm } = useCarga(() => api.turmas(), [], CHAVES.turmas);
   const professor = eu.papel === "professor";
   if (erro && !dados) return <ErroDeCarga erro={erro} onTentar={recarregar} />;
   if (!dados) return <Carregar />;
@@ -20,6 +21,7 @@ function Turmas({ eu }: { eu: Eu }) {
         <h1 className="h-title">{professor ? "As minhas turmas" : "Turmas"}</h1>
         {eu.ano && <p className="text-sm text-muted">Ano lectivo {eu.ano.nome}</p>}
       </div>
+      <AvisoCopia em={copiaEm} />
       {activas.length === 0 ? (
         <div className="card p-5 text-center text-[15px] text-muted">
           {professor
