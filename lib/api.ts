@@ -1,24 +1,46 @@
 "use client";
 import { supabase } from "./supabase";
+import { marcarLigado, marcarSemRede } from "./sem-rede/ligacao";
 import type {
   AcessoDado, AcessosPortal, AvisoEscola, BoletimPortal, Conversa, EspacoForum, FaltasPortal, Forum, ParaAviso, PortalEu,
   PropinasPortal, ResumoPortal, TipoPortal,
   Aluno, AlunoDaTurma, AnoLectivo, Bolsa, Boletim, Chamada, Classe, Cliente, ContaAluno, Disciplina, Divida, DocIdent,
   EncarregadoEncontrado, EstadoTrimestre, Eu, Faltas, Fecho, FechoGuardado, Forma, Marca, MembroEquipa, Nivel, Pagamento,
-  Painel, Papel, Pauta, PautaTurma, Pessoa, ProdutoBoss, TipoEscola, Turma, Turno,
+  Painel, Papel, Pauta, PautaTurma, Pessoa, ProdutoBoss, TipoEscola, Turma, Turno, RespostaSemRede,
 } from "./tipos";
+
+export const SEM_LIGACAO = "Sem ligação ao servidor. Verifique a internet e tente de novo.";
+
+/** A falha é de rede (sem internet, servidor fora de alcance), e não uma resposta da base. */
+export function eFalhaDeRede(err: unknown): boolean {
+  const m = err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err ?? "");
+  return !m || m === SEM_LIGACAO || /fetch|network|Failed to|Load failed/i.test(m);
+}
 
 /** Mensagem para a pessoa: a da base (já em português) ou uma genérica quando a falha é de rede. */
 export function mensagem(err: unknown): string {
   const m = err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : "";
-  if (!m || /fetch|network|Failed to|Load failed/i.test(m)) return "Sem ligação ao servidor. Verifique a internet e tente de novo.";
+  if (!m || /fetch|network|Failed to|Load failed/i.test(m)) return SEM_LIGACAO;
   if (/JWT|token/i.test(m)) return "A sessão terminou. Entre de novo.";
   return m;
 }
 
 async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase().schema("educacao").rpc(fn, args);
-  if (error) throw new Error(mensagem(error));
+  let resposta;
+  try {
+    resposta = await supabase().schema("educacao").rpc(fn, args);
+  } catch (err) {
+    marcarSemRede();
+    throw new Error(mensagem(err));
+  }
+  const { data, error } = resposta;
+  if (error) {
+    const e = new Error(mensagem(error));
+    if (eFalhaDeRede(e)) marcarSemRede();
+    else marcarLigado();
+    throw e;
+  }
+  marcarLigado();
   return data as T;
 }
 
@@ -125,6 +147,17 @@ export const api = {
   trimestreFechar: (trimestre: string, mesmoAssim = false) => rpc<EstadoTrimestre>("trimestre_fechar", { p_trimestre: trimestre, p_mesmo_assim: mesmoAssim }),
   trimestreReabrir: (trimestre: string, motivo: string) => rpc<EstadoTrimestre>("trimestre_reabrir", { p_trimestre: trimestre, p_motivo: motivo }),
   boletim: (aluno: string, ano?: string | null) => rpc<Boletim>("boletim", { p_aluno: aluno, p_ano: ano ?? null }),
+
+  // --- sem internet: a chamada e as notas passam sempre por aqui (com ou sem ligação). Cada envio leva o número único
+  //     dado no aparelho e a hora em que foi feito; repetir o envio não guarda duas vezes.
+  chamadaSemRede: (envio: string, turma: string, dia: string, disciplina: string | null, marcados: { matricula_id: string; estado: Exclude<Marca, "presente">; nota?: string | null }[], feitaEm: string, aparelho: string) =>
+    rpc<RespostaSemRede & { chamada: Chamada | null }>("chamada_sem_rede", {
+      p_envio: envio, p_turma: turma, p_dia: dia, p_disciplina: disciplina, p_marcados: marcados, p_feita_em: feitaEm, p_aparelho: aparelho,
+    }),
+  notasSemRede: (envio: string, turma: string, disciplina: string, trimestre: string, notas: { matricula_id: string; continua: number | null; prova: number | null }[], feitaEm: string, aparelho: string) =>
+    rpc<RespostaSemRede & { pauta: Pauta | null }>("notas_sem_rede", {
+      p_envio: envio, p_turma: turma, p_disciplina: disciplina, p_trimestre: trimestre, p_notas: notas, p_feita_em: feitaEm, p_aparelho: aparelho,
+    }),
 
   // --- acesso ao portal (ficha do aluno)
   portalAcessos: (aluno: string) => rpc<AcessosPortal>("portal_acessos", { p_aluno: aluno }),

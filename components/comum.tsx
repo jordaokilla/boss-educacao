@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { mensagem } from "@/lib/api";
-import { ESTADO_COBRANCA, MARCA } from "@/lib/formato";
+import { ESTADO_COBRANCA, MARCA, data, hojeEmLuanda, hora } from "@/lib/formato";
+import { comCopia } from "@/lib/semRede";
 import type { EstadoCobranca, Marca } from "@/lib/tipos";
 
 /** Faixa de erro de uma acção. */
@@ -48,9 +49,18 @@ export function Classificacao({ valor }: { valor: number | null | undefined }) {
 }
 
 /** Carrega dados de uma função e volta a carregar quando `deps` mudam, quando se pede e quando o ecrã volta a aparecer. */
-export function useCarga<T>(carregar: () => Promise<T>, deps: unknown[]) {
+export function useCarga<T>(carregar: () => Promise<T>, deps: unknown[], chave?: string | null) {
+  return useCargaComCopia<T>(async () => (chave ? comCopia(chave, carregar) : { dados: await carregar(), copiaEm: null }), [deps, chave ?? null]);
+}
+
+/**
+ * Como `useCarga`, para leituras que, sem internet, podem vir da cópia guardada no aparelho (`copiaEm` diz de quando é;
+ * nulo quando veio do servidor).
+ */
+export function useCargaComCopia<T>(carregar: () => Promise<{ dados: T; copiaEm: number | null }>, deps: unknown[]) {
   const [dados, setDados] = useState<T | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [copiaEm, setCopiaEm] = useState<number | null>(null);
   const funcao = useRef(carregar);
   useEffect(() => {
     funcao.current = carregar;
@@ -58,7 +68,9 @@ export function useCarga<T>(carregar: () => Promise<T>, deps: unknown[]) {
   const chave = JSON.stringify(deps);
   const recarregar = useCallback(async () => {
     try {
-      setDados(await funcao.current());
+      const r = await funcao.current();
+      setDados(r.dados);
+      setCopiaEm(r.copiaEm);
       setErro(null);
     } catch (err) {
       setErro(mensagem(err));
@@ -75,7 +87,20 @@ export function useCarga<T>(carregar: () => Promise<T>, deps: unknown[]) {
       document.removeEventListener("visibilitychange", aoVoltar);
     };
   }, [recarregar]);
-  return { dados, erro, recarregar, setDados };
+  return { dados, erro, recarregar, setDados, copiaEm };
+}
+
+/** «Sem internet · cópia das 10:42»: por cima dos dados que vieram do aparelho. */
+export function AvisoCopia({ em }: { em: number | null | undefined }) {
+  if (!em) return null;
+  const iso = new Date(em).toISOString();
+  const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Luanda" }).format(new Date(em));
+  const quando = dia === hojeEmLuanda() ? `das ${hora(iso)}` : `de ${data(dia)}, às ${hora(iso)}`;
+  return (
+    <p className="rounded-xl border border-line bg-divider px-3.5 py-2 text-sm text-muted print:hidden" role="status">
+      Sem internet · a mostrar a cópia {quando}, guardada neste aparelho.
+    </p>
+  );
 }
 
 /** Botão de acção que mostra «a fazer…» e o erro por baixo. */

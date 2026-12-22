@@ -52,3 +52,17 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Avisos (Progressier): quando existir a aplicação «BOSS Educação» no Progressier, o código dela vai para a variável
   `NEXT_PUBLIC_PROGRESSIER_ID` de produção e a chave para os segredos das funções (`PROGRESSIER_EDUCACAO_API_KEY`), nunca
   a do BOSS nem a de outro módulo.
+
+## Sem internet
+
+- A peça comum está em `lib/sem-rede/` (copiada do boss-hotel; ver o README dessa pasta) e a ligação à escola em
+  `lib/semRede.ts`.
+- Sem internet funcionam as Turmas, a lista de alunos da turma, a Chamada e a Pauta, a partir de cópias no aparelho; a
+  chamada e as notas ficam numa fila. As propinas, as matrículas, o fecho, o portal e os avisos precisam de ligação.
+- O professor recebe as cópias das suas turmas ao entrar com internet; a direcção e a secretaria só guardam o que
+  abrirem. Só se guarda o necessário (número, nome, marcas e notas): nunca contactos, encarregados ou dinheiro, nem as
+  notas das faltas (motivos de justificação). Tudo sai do aparelho ao sair da conta.
+- A chamada e as notas vão sempre pelas funções `educacao.chamada_sem_rede` e `educacao.notas_sem_rede` (migração
+  `20270422090000_educacao_sem_rede.sql` no appbossao), com ou sem internet: recusam repetidos pelo número do envio e,
+  quando alguém guardou depois no BOSS, fica o mais recente e a faixa avisa.
+- A prova no navegador está em `base-de-testes/sem-rede/provas_navegador.mjs` e não toca em nenhuma base.

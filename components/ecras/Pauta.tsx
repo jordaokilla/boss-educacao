@@ -1,14 +1,16 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { api } from "@/lib/api";
 import { data, nota } from "@/lib/formato";
 import { trimestresDoAno } from "@/lib/trimestres";
 import type { Eu, Pauta as TPauta } from "@/lib/tipos";
 import { Carregar, Moldura } from "@/components/Moldura";
-import { Classificacao, Erro, ErroDeCarga, useAccao, useCarga } from "@/components/comum";
+import { AvisoCopia, Classificacao, Erro, ErroDeCarga, useAccao, useCarga, useCargaComCopia } from "@/components/comum";
+import { CHAVES, comPendentesPauta, guardarNotas, lerPauta, mediaDe, notasPorEnviar } from "@/lib/semRede";
+import { useFila } from "@/lib/sem-rede/react";
 
 type Campo = "continua" | "prova";
 
@@ -19,10 +21,7 @@ function lerNota(texto: string): number | null {
   return /^\d{1,2}(\.\d)?$/.test(t) ? Number(t) : NaN;
 }
 
-function media(c: number | null, p: number | null, peso: number): number | null {
-  if (c === null || p === null || Number.isNaN(c) || Number.isNaN(p)) return null;
-  return Math.round((c * peso + p * (100 - peso)) / 10) / 10;
-}
+const media = mediaDe;
 
 /** A pauta de uma disciplina num trimestre: o professor lança a avaliação contínua e a prova (0 a 20). */
 function Pauta({ eu }: { eu: Eu }) {
@@ -31,16 +30,31 @@ function Pauta({ eu }: { eu: Eu }) {
   const turma = params.get("t") ?? "";
   const disciplina = params.get("d") ?? "";
   const tri = params.get("tri") || null;
-  const anos = useCarga(() => api.anos(), []);
-  const { dados: p, erro, recarregar, setDados } = useCarga(() => api.pauta(turma, disciplina, tri), [turma, disciplina, tri]);
+  const anos = useCarga(() => api.anos(), [], CHAVES.anos);
+  // Sem internet, a pauta vem da cópia do aparelho; as notas por enviar aparecem já aplicadas.
+  const { dados: base, erro, recarregar, setDados, copiaEm } = useCargaComCopia(() => lerPauta(turma, disciplina, tri), [turma, disciplina, tri]);
+  const fila = useFila();
+  const pendentes = base ? notasPorEnviar(turma, disciplina, base.trimestre.id, fila) : [];
+  const ultima = pendentes[pendentes.length - 1]?.id ?? null;
+  const p = base ? comPendentesPauta(base, fila) : null;
   const [valores, setValores] = useState<Record<string, Record<Campo, string>>>({});
   const [mudados, setMudados] = useState<Set<string>>(new Set());
-  const [guardado, setGuardado] = useState(false);
+  const [guardado, setGuardado] = useState<"servidor" | "aparelho" | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const acc = useAccao();
-  // Quando chega uma pauta nova (outro trimestre, ou a que se acabou de guardar), os campos partem dela.
-  const [vinda, setVinda] = useState<TPauta | null>(null);
-  if (p && p !== vinda) {
-    setVinda(p);
+  // Quando chega uma pauta nova (outro trimestre, a que se acabou de guardar, ou a guardada no aparelho), os campos partem dela.
+  const [vinda, setVinda] = useState<{ base: TPauta | null; ultima: string | null }>({ base: null, ultima: null });
+  // As notas guardadas no aparelho chegaram ao BOSS: volta a ler a pauta do servidor.
+  const tinhaPendentes = useRef(pendentes.length > 0);
+  useEffect(() => {
+    if (tinhaPendentes.current && pendentes.length === 0) {
+      setGuardado((g) => (g === "aparelho" ? null : g));
+      void recarregar();
+    }
+    tinhaPendentes.current = pendentes.length > 0;
+  }, [pendentes.length, recarregar]);
+  if (base && p && (base !== vinda.base || (ultima && ultima !== vinda.ultima))) {
+    setVinda({ base, ultima });
     setValores(Object.fromEntries(p.alunos.map((a) => [a.matricula_id, { continua: a.continua === null ? "" : nota(a.continua), prova: a.prova === null ? "" : nota(a.prova) }])));
     setMudados(new Set());
   }
@@ -54,7 +68,8 @@ function Pauta({ eu }: { eu: Eu }) {
   const mudar = (m: string, campo: Campo, v: string) => {
     setValores({ ...valores, [m]: { ...valores[m], [campo]: v } });
     setMudados(new Set(mudados).add(m));
-    setGuardado(false);
+    setGuardado(null);
+    setAviso(null);
   };
 
   return (
@@ -66,6 +81,7 @@ function Pauta({ eu }: { eu: Eu }) {
           {p.professor ?? "Sem professor"} · contínua {p.peso_continua}% e prova {100 - p.peso_continua}%
         </p>
       </div>
+      <AvisoCopia em={copiaEm} />
       {trimestres.length > 0 && (
         <div role="radiogroup" aria-label="Trimestre" className="flex gap-1.5">
           {trimestres.map((t) => (
@@ -144,8 +160,14 @@ function Pauta({ eu }: { eu: Eu }) {
             <p className="min-w-0 flex-1 text-sm">
               {invalidos.length > 0 ? (
                 <span className="font-semibold text-danger">Há notas que não são de 0 a 20 com uma casa decimal.</span>
-              ) : guardado ? (
+              ) : aviso ? (
+                <span className="font-semibold text-accent-text">{aviso}</span>
+              ) : guardado === "aparelho" ? (
+                <span className="font-semibold text-accent-text">Guardadas neste aparelho. Seguem para o BOSS quando a ligação voltar.</span>
+              ) : guardado === "servidor" ? (
                 <span className="font-semibold text-success">Notas guardadas.</span>
+              ) : pendentes.length > 0 && mudados.size === 0 ? (
+                <span className="font-semibold text-accent-text">Há notas guardadas neste aparelho, por enviar.</span>
               ) : mudados.size > 0 ? (
                 `${mudados.size} ${mudados.size === 1 ? "aluno alterado" : "alunos alterados"}`
               ) : (
@@ -158,8 +180,13 @@ function Pauta({ eu }: { eu: Eu }) {
               disabled={acc.ocupado || mudados.size === 0 || invalidos.length > 0}
               onClick={async () => {
                 const notas = [...mudados].map((m) => ({ matricula_id: m, continua: lerNota(valores[m].continua), prova: lerNota(valores[m].prova) }));
-                const r = await acc.fazer(() => api.notasGuardar(turma, disciplina, p.trimestre.id, notas));
-                if (r) { setDados(r); setGuardado(true); }
+                const r = await acc.fazer(() => guardarNotas({ turma, disciplina, trimestre: p.trimestre.id, notas }, { turma: p.turma, disciplina: p.disciplina, trimestre: p.trimestre.numero }));
+                if (!r) return;
+                if (!r.resposta) return setGuardado("aparelho");
+                if (r.resposta.estado === "recusado") return acc.setErro(r.resposta.mensagem ?? "As notas não ficaram guardadas.");
+                if (r.pauta) setDados(r.pauta);
+                setGuardado("servidor");
+                setAviso(r.resposta.estado === "aviso" ? r.resposta.mensagem ?? null : null);
               }}
             >
               {acc.ocupado ? "A guardar…" : "Guardar as notas"}
