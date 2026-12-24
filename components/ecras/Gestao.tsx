@@ -10,7 +10,7 @@ import type { AnoLectivo, Classe, Disciplina, Eu, Nivel, Papel, Pessoa, ProdutoB
 import { Carregar, Moldura } from "@/components/Moldura";
 import { Folha } from "@/components/Folha";
 import { BotaoTalao } from "@/components/BotaoTalao";
-import { EnviarPorEmail } from "@/components/EnviarPorEmail";
+import { ImprimirOuEnviar } from "@/components/ImprimirOuEnviar";
 import { Erro, ErroDeCarga, Escolha, useAccao, useCarga } from "@/components/comum";
 
 // ------------------------------------------------------------------ escola
@@ -511,8 +511,12 @@ function Bolsas({ eu }: { eu: Eu }) {
       {feita && (
         <div className="card space-y-2 border-success p-4">
           <p className="font-semibold text-success">Factura {feita.numero} emitida · {kz(feita.total)}</p>
-          <BotaoTalao factura={feita.id} largura={eu.escola?.largura_talao ?? 80} className="btn btn-ghost btn-sm" texto="Imprimir" />
-          <EnviarPorEmail key={feita.id} esquema="educacao" chave={feita.id} className="btn btn-ghost btn-sm" />
+          <ImprimirOuEnviar
+            key={feita.id}
+            esquema="educacao"
+            chave={feita.id}
+            imprimir={(classe) => <BotaoTalao factura={feita.id} largura={eu.escola?.largura_talao ?? 80} className={classe} texto="Imprimir" />}
+          />
         </div>
       )}
       <Erro texto={a.erro} />

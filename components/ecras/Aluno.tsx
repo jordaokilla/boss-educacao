@@ -10,7 +10,7 @@ import { Carregar, Moldura } from "@/components/Moldura";
 import { Folha } from "@/components/Folha";
 import { FichaAluno } from "@/components/FichaAluno";
 import { BotaoTalao } from "@/components/BotaoTalao";
-import { EnviarPorEmail } from "@/components/EnviarPorEmail";
+import { ImprimirOuEnviar } from "@/components/ImprimirOuEnviar";
 import { AcessoPortal } from "@/components/AcessoPortal";
 import { Erro, ErroDeCarga, Escolha, EstadoCobrancaPill, MarcaPill, useAccao, useCarga } from "@/components/comum";
 
@@ -293,8 +293,12 @@ function Pago({ pagamento, largura, onFechar }: { pagamento: Pagamento; largura:
           </li>
         ))}
       </ul>
-      <BotaoTalao factura={pagamento.id} largura={largura} />
-      <EnviarPorEmail key={pagamento.id} esquema="educacao" chave={pagamento.id} />
+      <ImprimirOuEnviar
+        key={pagamento.id}
+        esquema="educacao"
+        chave={pagamento.id}
+        imprimir={(classe) => <BotaoTalao factura={pagamento.id} largura={largura} className={classe} />}
+      />
       <button type="button" className="btn btn-ghost w-full" onClick={onFechar}>Fechar</button>
     </div>
   );
