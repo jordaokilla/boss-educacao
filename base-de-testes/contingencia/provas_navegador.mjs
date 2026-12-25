@@ -31,8 +31,9 @@ for (const [aluno, a] of Object.entries(ALUNOS)) {
   }
 }
 const SERIE = { id: "5e1e0000-0000-4000-8000-000000000001", ano: agora.getFullYear(), series_code: `BOSS-CT1-${String(agora.getFullYear()).slice(2)}`, agt_series_code: "FRCT1A26", ultimo_numero: 0, ultimo_hash: null };
-const preparar = () => ({
-  ligada: true, motivo: null, dia: HOJE, limite_dias: 60, aviso_horas: 48, series: [SERIE], regime_sem_iva: null,
+const SERIE_SEM_AGT = { ...SERIE, id: "5e1e0000-0000-4000-8000-000000000002", series_code: `ESC-CT1-${String(agora.getFullYear()).slice(2)}`, agt_series_code: null, sem_agt: true };
+const preparar = (semAgt = false) => ({
+  ligada: true, motivo: null, dia: HOJE, limite_dias: 60, aviso_horas: 48, series: [semAgt ? SERIE_SEM_AGT : SERIE], agt: !semAgt, regime_sem_iva: null,
   cliente: { id: "f9000000-0000-4000-8000-000000000001", name: "Consumidor final", nif: "999999999" },
   company: { name: "Colégio Pequenos Génios, Lda", nif: "5417037921", address: "Rua da Missão, Luanda", phone: null, email: null },
   settings: { invoice_footer: null }, establishment: null,
@@ -44,7 +45,7 @@ const preparar = () => ({
 
 function jwt(sub) { const b = (o) => Buffer.from(JSON.stringify(o)).toString("base64url"); return `${b({ alg: "HS256", typ: "JWT" })}.${b({ sub, role: "authenticated", exp: 4102444800, aud: "authenticated" })}.x`; }
 
-async function contexto(browser, { escuro = false, largura = 390, quem = "secretaria", resposta = null } = {}) {
+async function contexto(browser, { escuro = false, largura = 390, quem = "secretaria", resposta = null, semAgt = false } = {}) {
   const id = quem === "direccao" ? DIR : SEC;
   const eu = euDe(id, quem, quem === "direccao" ? "Diana Direcção" : "Sara Secretaria");
   const estado = { semRede: false, chamadas: [], desconhecidas: new Set() };
@@ -69,7 +70,7 @@ async function contexto(browser, { escuro = false, largura = 390, quem = "secret
     if (url.pathname === "/auth/v1/user") return json(user);
     if (url.pathname.startsWith("/auth/v1/")) return json(sessao);
     let args = {}; try { args = JSON.parse(route.request().postData() || "{}"); } catch { /* */ }
-    if (url.pathname === "/functions/v1/contingencia-serie") { estado.chamadas.push({ fn: "contingencia-serie", args }); return json({ preparar: preparar() }); }
+    if (url.pathname === "/functions/v1/contingencia-serie") { estado.chamadas.push({ fn: "contingencia-serie", args }); return json({ preparar: preparar(semAgt) }); }
     const m = url.pathname.match(/\/rest\/v1\/rpc\/(\w+)/);
     if (!m) return json(null);
     const fn = m[1];
@@ -78,7 +79,7 @@ async function contexto(browser, { escuro = false, largura = 390, quem = "secret
       case "eu": return json(eu);
       case "turmas": case "anos": case "alunos": return json([]);
       case "painel": return json({ dia: HOJE, hoje: HOJE, mes: mesDe(0), mes_nome: "Dezembro", ano: "2026/2027", dinheiro: { numerario: 0, multicaixa: 0, transferencia: 0, recebido: 0, pagamentos: 0, multas: 0, bolsas_facturadas: 0 }, alunos: 2, em_divida: { alunos: 2, valor: 100000 }, propinas_do_mes: { total: 2, pagas: 0, por_pagar: 2, valor_por_pagar: 50000, vencimento: mesDe(0).slice(0, 8) + "10" }, turmas: [], fecho: null });
-      case "pagar_contingencia": if (resposta?.(args)?.erro) return json({ code: "P0001", message: resposta(args).erro, details: null, hint: null }, 400);
+      case "pagar_contingencia": estado.serieEnviada = args.p_serie; if (resposta?.(args)?.erro) return json({ code: "P0001", message: resposta(args).erro, details: null, hint: null }, 400);
         return json(resposta ? resposta(args) : { estado: "feito", mensagem: null, numero: `FR ${SERIE.series_code}/${args.p_numero}`, invoice_id: "1e000000-0000-4000-8000-000000000001", pagamento_id: "9a000000-0000-4000-8000-000000000001", repetida: false });
       case "contingencia_periodo": return json({ ok: true });
       default: estado.desconhecidas.add(fn); return json(null);
@@ -243,6 +244,32 @@ try {
   ok((await facturas(d)).some((f) => f.estado === "recusado" && f.dados), "a recusada fica no aparelho com os dados (para voltar a seguir)");
   await foto(d, "c08-hoje-factura-recusada-escuro");
   await D.ctx.close();
+
+  // ── 2b. escola sem a AGT ligada: emite na mesma, sem menção de contingência nem envio à AGT ──
+  const S = await contexto(browser, { semAgt: true });
+  const sp = await S.ctx.newPage();
+  sp.on("pageerror", (e) => console.log("  [erro na página]", e.message));
+  sp.on("dialog", (x) => x.accept());
+  await prepararComRede(S, sp);
+  await S.offline(true);
+  await sp.goto(`${BASE}/alunos`);
+  await sp.getByRole("button", { name: /Juliana Mendes/ }).click();
+  await sp.getByText("O que vai pagar").waitFor({ timeout: 8000 });
+  ok(await sp.getByRole("button", { name: /^Receber 82/ }).isEnabled(), "sem AGT: o aparelho pode receber sem internet");
+  ok(!(await sp.getByRole("dialog").getByText(/menção/).isVisible()), "sem AGT: não fala da menção de contingência");
+  await sp.getByRole("button", { name: /^Receber 82/ }).click();
+  await sp.getByText(/Recebido 82/).waitFor({ timeout: 8000 });
+  ok(await sp.getByText(`FR ${SERIE_SEM_AGT.series_code}/1`).first().isVisible() && !(await sp.getByText("Emitido em contingência, pendente de autorização.").isVisible()), "sem AGT: FR da série do BOSS, sem a menção");
+  await espera(800);
+  const tS = await sp.evaluate(() => window.__taloes);
+  ok(tS.length >= 1 && tS[0].includes(`FR ${SERIE_SEM_AGT.series_code}/1`) && !tS[0].includes("contingência"), "sem AGT: o talão leva o número do BOSS e não leva a menção", String(tS.length));
+  await foto(sp, "c11-recebido-sem-agt");
+  await sp.getByRole("button", { name: "Fechar" }).last().click();
+  await S.offline(false);
+  await sp.evaluate(() => window.dispatchEvent(new Event("online")));
+  for (let i = 0; i < 60 && !S.estado.serieEnviada; i++) await espera(500);
+  ok(S.estado.serieEnviada === SERIE_SEM_AGT.id, "sem AGT: a factura chega ao BOSS quando a ligação volta");
+  await S.ctx.close();
 
   // ── 3. telemóvel escuro e computador claro (só capturas) ──
   for (const [escuro, largura, nome] of [[true, 390, "c09-alunos-sem-internet-escuro"], [false, 1280, "c10-alunos-sem-internet-computador"]]) {

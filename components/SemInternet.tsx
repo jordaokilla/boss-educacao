@@ -163,7 +163,7 @@ export function AlunosSemInternet({ eu }: { eu: Eu }) {
       <AvisoCopia em={r.em} />
       <AvisoProntidao p={p} />
       <FacturasDoAparelho eu={eu} largura={largura} />
-      {p.pode && <p className="text-sm text-muted">Sem internet, a Factura-Recibo sai neste aparelho com a menção de contingência e segue para o BOSS e para a AGT quando a ligação voltar.</p>}
+      {p.pode && <p className="text-sm text-muted">{p.semAgt ? "Sem internet, a Factura-Recibo sai neste aparelho e segue para o BOSS quando a ligação voltar." : "Sem internet, a Factura-Recibo sai neste aparelho com a menção de contingência e segue para o BOSS e para a AGT quando a ligação voltar."}</p>}
       <label className="relative block">
         <span className="sr-only">Procurar aluno</span>
         <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden />
@@ -450,7 +450,7 @@ function ReceberSemInternet({ eu, conta, onFeito }: { eu: Eu; conta: ContaSemInt
       <button type="button" className="btn btn-primary w-full" disabled={ocupado || !p.pode || total <= 0 || !partesOk || (!dividir && !forma) || !cliente} onClick={receber}>
         {ocupado ? "A emitir a factura…" : `Receber ${kz(total)}`}
       </button>
-      <p className="text-center text-xs text-muted">Sem internet, a Factura-Recibo sai neste aparelho com a menção «{MENCAO.replace(/\.$/, "")}» e segue para o BOSS e para a AGT quando a ligação voltar.</p>
+      <p className="text-center text-xs text-muted">{p.semAgt ? "Sem internet, a Factura-Recibo sai neste aparelho e segue para o BOSS quando a ligação voltar." : `Sem internet, a Factura-Recibo sai neste aparelho com a menção «${MENCAO.replace(/\.$/, "")}» e segue para o BOSS e para a AGT quando a ligação voltar.`}</p>
     </div>
   );
 }
@@ -521,7 +521,7 @@ function EmitidaSemInternet({ eu, feita, largura, onFechar }: { eu: Eu; feita: R
       <div className="rounded-2xl bg-success-soft p-4 text-success" role="status">
         <p className="flex items-center gap-2 font-display text-lg font-bold"><CheckCircle2 size={20} aria-hidden />Recebido {kz(feita.total)}</p>
         <p className="text-sm">{feita.full_number} · {d.impresso?.name ?? ""}</p>
-        <p className="mt-1 text-xs">{MENCAO}</p>
+        {!feita.sem_agt && <p className="mt-1 text-xs">{MENCAO}</p>}
       </div>
       <ul className="text-[15px]">
         {d.linhas.map((l, i) => (
@@ -538,7 +538,7 @@ function EmitidaSemInternet({ eu, feita, largura, onFechar }: { eu: Eu; feita: R
           ))}
         </ul>
       )}
-      <p className="text-sm text-muted">A factura está guardada neste aparelho e segue para o BOSS e para a AGT quando a ligação voltar. O envio por e-mail fica para depois, a partir da conta do aluno.</p>
+      <p className="text-sm text-muted">A factura está guardada neste aparelho e segue para o BOSS{feita.sem_agt ? "" : " e para a AGT"} quando a ligação voltar. O envio por e-mail fica para depois, a partir da conta do aluno.</p>
       <BotaoImprimir eu={eu} f={feita} largura={largura} />
       <button type="button" className="btn btn-ghost w-full" onClick={onFechar}>Fechar</button>
     </div>
