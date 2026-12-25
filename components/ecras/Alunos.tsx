@@ -3,14 +3,16 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Plus, Search } from "lucide-react";
-import { api } from "@/lib/api";
+import { SEM_LIGACAO, api } from "@/lib/api";
+import type { Eu } from "@/lib/tipos";
+import { AlunosSemInternet } from "@/components/SemInternet";
 import { Carregar, Moldura } from "@/components/Moldura";
 import { Folha } from "@/components/Folha";
 import { FichaAluno } from "@/components/FichaAluno";
 import { ErroDeCarga, useCarga } from "@/components/comum";
 
 /** A lista dos alunos: procurar por nome, processo, documento ou encarregado; filtrar pela turma. */
-function Alunos() {
+function Alunos({ eu }: { eu: Eu }) {
   const router = useRouter();
   const params = useSearchParams();
   const [texto, setTexto] = useState(params.get("q") ?? "");
@@ -23,6 +25,16 @@ function Alunos() {
   }, [texto]);
   const turmas = useCarga(() => api.turmas(), []);
   const { dados, erro, recarregar } = useCarga(() => api.alunos(procura || null, turma || null), [procura, turma]);
+
+  // Sem internet: só a cópia das propinas por pagar, para receber com a Factura-Recibo emitida neste aparelho.
+  if (erro === SEM_LIGACAO && !dados) {
+    return (
+      <div className="space-y-4">
+        <h1 className="h-title">Alunos</h1>
+        <AlunosSemInternet eu={eu} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -82,5 +94,5 @@ function Alunos() {
 }
 
 export function PaginaAlunos() {
-  return <Moldura papeis={["direccao", "secretaria"]}>{() => <Alunos />}</Moldura>;
+  return <Moldura papeis={["direccao", "secretaria"]}>{(eu) => <Alunos eu={eu} />}</Moldura>;
 }

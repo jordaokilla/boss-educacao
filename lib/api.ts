@@ -1,6 +1,7 @@
 "use client";
 import { supabase } from "./supabase";
 import { marcarLigado, marcarSemRede } from "./sem-rede/ligacao";
+import { BASE_DE_TESTES } from "./config";
 import type {
   AcessoDado, AcessosPortal, AvisoEscola, BoletimPortal, Conversa, EspacoForum, FaltasPortal, Forum, ParaAviso, PortalEu,
   PropinasPortal, ResumoPortal, TipoPortal,
@@ -42,6 +43,12 @@ async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   }
   marcarLigado();
   return data as T;
+}
+
+/** Pede o envio à AGT de uma factura que acabou de chegar ao BOSS (a emitida sem internet). Sem esperar pela resposta. */
+export function enviarParaAgt(invoiceId: string | null | undefined): void {
+  if (!invoiceId || BASE_DE_TESTES) return;
+  supabase().functions.invoke("agt-submit-document", { body: { invoiceId } }).catch((e) => console.error("Envio à AGT", e));
 }
 
 /** Módulos da empresa no BOSS (esquema public): mudar de estabelecimento. */

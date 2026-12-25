@@ -4,9 +4,16 @@ import { api, eFalhaDeRede, mensagem, portal } from "./api";
 import { ouvirLigacao } from "./sem-rede/ligacao";
 import { euGuardado, limparSemRede, prepararSemRede, quantasPorEnviar } from "./semRede";
 import { supabase } from "./supabase";
+import { facturasPorEnviar, prepararContingencia } from "./contingencia";
 import { BASE_DE_TESTES } from "./config";
 import { porta } from "./segundoFactor";
 import type { Eu, PortalEu } from "./tipos";
+
+/** A cópia e a fila sem internet desta pessoa e, para a direcção e a secretaria, a série de facturas deste aparelho. */
+function prepararTudo(eu: Eu) {
+  prepararSemRede(eu);
+  void prepararContingencia(eu);
+}
 
 type Estado =
   | { fase: "a_carregar" }
@@ -40,7 +47,7 @@ export function SessaoProvider({ children }: { children: React.ReactNode }) {
       // Sem internet, uma sessão expirada não se renova: abre com a última ficha guardada, se for da mesma pessoa.
       const eu = utilizadorGuardado();
       if (eu && typeof navigator !== "undefined" && !navigator.onLine) {
-        prepararSemRede(eu);
+        prepararTudo(eu);
         return setEstado({ fase: "pronto", eu, semRede: true });
       }
       return setEstado({ fase: "sem_sessao" });
@@ -57,7 +64,7 @@ export function SessaoProvider({ children }: { children: React.ReactNode }) {
         if (p.tipo === "activar") return setEstado({ fase: "activar_factor" });
       }
       const eu = await api.eu();
-      if (eu) prepararSemRede(eu);
+      if (eu) prepararTudo(eu);
       setEstado(eu ? { fase: "pronto", eu } : { fase: "sem_sessao" });
     } catch (err) {
       // Sem internet: a última ficha desta pessoa guardada no aparelho (só depois de ter entrado com o segundo factor).
@@ -65,7 +72,7 @@ export function SessaoProvider({ children }: { children: React.ReactNode }) {
       const portalConta = data.session.user.app_metadata?.boss_portal === "educacao";
       const guardado = !portalConta && eFalhaDeRede(err) ? euGuardado(data.session.user.id) : null;
       if (guardado) {
-        prepararSemRede(guardado);
+        prepararTudo(guardado);
         return setEstado({ fase: "pronto", eu: guardado, semRede: true });
       }
       setEstado({ fase: "erro", erro: mensagem(err) });
@@ -91,12 +98,16 @@ export function SessaoProvider({ children }: { children: React.ReactNode }) {
   }, [semRede, recarregar]);
 
   const sair = useCallback(async () => {
+    // As facturas emitidas sem internet não se apagam ao sair: já foram impressas e têm de chegar à AGT. Ficam neste
+    // aparelho e seguem com a próxima pessoa da direcção ou da secretaria desta escola que entrar nele.
+    const facturas = estado.fase === "pronto" ? await facturasPorEnviar(estado.eu) : 0;
+    if (facturas > 0 && !window.confirm(`${facturas === 1 ? "1 factura emitida sem internet ainda não chegou" : `${facturas} facturas emitidas sem internet ainda não chegaram`} ao BOSS. Não se perde${facturas === 1 ? "" : "m"}: fica${facturas === 1 ? "" : "m"} neste aparelho e segue${facturas === 1 ? "" : "m"} quando alguém da direcção ou da secretaria desta escola entrar nele com internet. Sair mesmo assim?`)) return;
     const n = quantasPorEnviar();
     if (n > 0 && !window.confirm(`Há ${n === 1 ? "1 acção feita sem internet que ainda não chegou" : `${n} acções feitas sem internet que ainda não chegaram`} ao BOSS (chamadas ou notas). Se sair agora, perdem-se. Sair mesmo assim?`)) return;
     await limparSemRede();
     await supabase().auth.signOut();
     setEstado({ fase: "sem_sessao" });
-  }, []);
+  }, [estado]);
 
   const mudarPortal = useCallback((eu: PortalEu) => setEstado({ fase: "portal", eu }), []);
 

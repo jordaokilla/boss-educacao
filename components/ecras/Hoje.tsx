@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
 import { AlertTriangle, GraduationCap, Receipt, Users, Wallet } from "lucide-react";
-import { api } from "@/lib/api";
+import { SEM_LIGACAO, api } from "@/lib/api";
+import type { Eu } from "@/lib/tipos";
+import { FacturasDoAparelho } from "@/components/SemInternet";
 import { data, kz, plural } from "@/lib/formato";
 import { Carregar, Moldura } from "@/components/Moldura";
 import { ErroDeCarga, useCarga } from "@/components/comum";
@@ -18,8 +20,22 @@ function Numero({ icone, valor, nome, nota, href }: { icone: React.ReactNode; va
 }
 
 /** O dia da secretaria: o dinheiro recebido, as propinas do mês, quem está em dívida e a ocupação das turmas. */
-function Hoje() {
+function Hoje({ eu }: { eu: Eu }) {
   const { dados: p, erro, recarregar } = useCarga(() => api.painel(), []);
+  const largura = eu.escola?.largura_talao ?? 80;
+  if (erro === SEM_LIGACAO && !p) {
+    return (
+      <div className="space-y-4">
+        <h1 className="h-title">Hoje</h1>
+        <div className="card p-5">
+          <p className="text-[15px] font-semibold">Sem internet</p>
+          <p className="mt-1 text-sm text-muted">O resumo do dia precisa de internet. As propinas recebem-se na mesma em «Alunos»: a Factura-Recibo sai neste aparelho e segue para a AGT quando a ligação voltar.</p>
+          <Link href="/alunos" className="btn btn-primary btn-sm mt-3"><Receipt size={15} aria-hidden />Receber sem internet</Link>
+        </div>
+        <FacturasDoAparelho eu={eu} largura={largura} />
+      </div>
+    );
+  }
   if (erro && !p) return <ErroDeCarga erro={erro} onTentar={recarregar} />;
   if (!p) return <Carregar />;
   const pm = p.propinas_do_mes;
@@ -36,6 +52,8 @@ function Hoje() {
           <Link href="/fecho" className="btn btn-ghost btn-sm">{p.fecho ? "Dia fechado" : "Fechar o dia"}</Link>
         </div>
       </div>
+
+      <FacturasDoAparelho eu={eu} largura={largura} />
 
       {!p.ano && (
         <div className="card border-accent bg-accent-soft p-4 text-accent-text">
@@ -99,5 +117,5 @@ function Hoje() {
 }
 
 export function PaginaHoje() {
-  return <Moldura papeis={["direccao", "secretaria"]}>{() => <Hoje />}</Moldura>;
+  return <Moldura papeis={["direccao", "secretaria"]}>{(eu) => <Hoje eu={eu} />}</Moldura>;
 }

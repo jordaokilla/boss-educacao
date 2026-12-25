@@ -4,7 +4,7 @@ import { servicoSemRede } from "@/lib/sem-rede/servico";
 /**
  * O service worker da aplicação, em /progressier.js (o nome e o sítio que o Progressier exige: a mesma raiz e o
  * mesmo ficheiro servem antes e depois de o ligar).
- *  - Guarda as páginas da chamada e das notas e os ficheiros delas, para a aplicação abrir sem internet
+ *  - Guarda as páginas da chamada, das notas e de receber propinas e os ficheiros delas, para a aplicação abrir sem internet
  *    (lib/sem-rede/servico.ts). Os dados (turmas, alunos, notas) nunca passam por aqui: as cópias deles ficam na
  *    aplicação, por pessoa, e saem ao sair da conta.
  *  - Com Progressier: importa também o service worker dele, que trata das notificações e da instalação.
@@ -16,7 +16,7 @@ export function GET() {
   const corpo = servicoSemRede({
     nome: "boss-educacao",
     versao: VERSAO,
-    paginas: ["/", "/entrar", "/hoje", "/turmas", "/turma", "/chamada", "/pauta"],
+    paginas: ["/", "/entrar", "/hoje", "/turmas", "/turma", "/chamada", "/pauta", "/alunos", "/aluno"],
     semLigacao: "/offline.html",
     extras: ["/boss.png", "/icone-192.png", "/manifest.webmanifest"],
     importar: PROGRESSIER?.sw ?? null,

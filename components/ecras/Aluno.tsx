@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, FileText, Phone, Plus, Receipt, Trash2 } from "lucide-react";
-import { api } from "@/lib/api";
+import { SEM_LIGACAO, api } from "@/lib/api";
+import { AlunoSemInternet } from "@/components/SemInternet";
 import { DOC_IDENT, ESTADO_MATRICULA, FORMA, data, kz, plural, quantidade } from "@/lib/formato";
 import type { Aluno as TAluno, Cliente, ContaAluno, Cobranca, Eu, Forma, Pagamento, ProdutoBoss } from "@/lib/tipos";
 import { Carregar, Moldura } from "@/components/Moldura";
@@ -705,6 +706,7 @@ function Aluno({ eu }: { eu: Eu }) {
   const titulo = useMemo(() => a?.nome ?? "", [a]);
   useEffect(() => { if (titulo) document.title = `${titulo} · BOSS Educação`; }, [titulo]);
   if (!id) return <ErroDeCarga erro="Aluno não indicado." onTentar={() => router.push("/alunos")} />;
+  if (erro === SEM_LIGACAO && !a && (eu.papel === "direccao" || eu.papel === "secretaria")) return <AlunoSemInternet eu={eu} aluno={id} />;
   if (erro && !a) return <ErroDeCarga erro={erro} onTentar={recarregar} />;
   if (!a) return <Carregar />;
 

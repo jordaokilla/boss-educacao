@@ -22,7 +22,7 @@ export function FaixaSemRede({ papel }: { papel: Papel }) {
   const feitas = fila.filter((a) => a.estado === "feito");
   const oQue = papel === "professor"
     ? "Pode continuar a fazer a chamada e a lançar as notas das suas turmas: fica guardado neste aparelho e segue sozinho quando a ligação voltar."
-    : "Pode consultar as turmas já abertas neste aparelho, fazer a chamada e lançar notas; tudo segue sozinho quando a ligação voltar. As propinas e os pagamentos precisam de internet.";
+    : "Pode consultar as turmas já abertas neste aparelho, fazer a chamada e lançar notas; tudo segue sozinho quando a ligação voltar. Em «Alunos» pode receber propinas: a Factura-Recibo sai neste aparelho e segue para a AGT quando a ligação voltar.";
 
   if (ligado && pendentes.length === 0 && problemas.length === 0 && feitas.length === 0) return null;
 
