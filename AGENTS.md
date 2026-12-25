@@ -81,4 +81,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   da direcção ou da secretaria da mesma empresa que entrar no aparelho. Os dados saem quando o BOSS as recebe.
 - Mesmas regras do «Receber» com internet: propinas pela ordem dos meses, multa só dispensada pela direcção, pagamento
   em duas partes, cliente do encarregado, Consumidor final, guardado ou nome e NIF escritos (criado no BOSS ao enviar).
+- Escola sem a AGT ligada (Jordão, 25/12/2026): emite na mesma sem internet, numa série `sem_agt` (dada pela
+  `contingencia-serie`); o talão leva o número do BOSS e não leva a menção, e a factura não vai à AGT.
 - Provas: `base-de-testes/contingencia/` (`repor.sh` com Postgres local, `contas.test.mjs`, `provas_navegador.mjs`).

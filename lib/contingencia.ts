@@ -38,7 +38,8 @@ import type { Cliente, Eu, Forma } from "./tipos";
 export const MENCAO = "Emitido em contingência, pendente de autorização.";
 const DIA = 24 * 60 * 60 * 1000;
 
-interface Serie { id: string; ano: number; series_code: string; agt_series_code: string | null; proximo: number; ultimoHash: string }
+/** sem_agt: série de uma empresa sem a AGT ligada (as facturas ficam no BOSS, sem menção de contingência nem envio à AGT). */
+interface Serie { id: string; ano: number; series_code: string; agt_series_code: string | null; sem_agt?: boolean; proximo: number; ultimoHash: string }
 
 interface Estado {
   ligada: boolean;
@@ -82,6 +83,8 @@ export interface RegistoFactura {
   numero: number;
   full_number: string;
   agt_series_code: string | null;
+  /** Emitida numa série sem AGT: o talão não leva a menção de contingência. */
+  sem_agt?: boolean;
   data: string;
   feita_em: string;
   total: number;
@@ -159,7 +162,7 @@ interface RespostaPreparar {
   motivo?: string | null;
   limite_dias?: number;
   aviso_horas?: number;
-  series?: { id: string; ano: number; series_code: string; agt_series_code: string | null; ultimo_numero: number; ultimo_hash: string | null }[];
+  series?: { id: string; ano: number; series_code: string; agt_series_code: string | null; sem_agt?: boolean; ultimo_numero: number; ultimo_hash: string | null }[];
   cliente?: Estado["cliente"];
   company?: Estado["company"];
   settings?: Estado["settings"];
@@ -201,8 +204,8 @@ export function prepararContingencia(eu: Eu, forcar = false): Promise<void> {
           const local = antes?.series.find((x) => x.id === s.id);
           // Com facturas desta série por enviar, o aparelho sabe mais do que o BOSS: fica o número e o hash dele.
           const pendente = locais.some((f) => f.serie === s.id && (f.estado === "por_enviar" || f.estado === "recusado"));
-          if (local && pendente) return { ...local, agt_series_code: s.agt_series_code };
-          return { id: s.id, ano: s.ano, series_code: s.series_code, agt_series_code: s.agt_series_code, proximo: s.ultimo_numero + 1, ultimoHash: s.ultimo_hash ?? "0" };
+          if (local && pendente) return { ...local, agt_series_code: s.agt_series_code, sem_agt: !!s.sem_agt };
+          return { id: s.id, ano: s.ano, series_code: s.series_code, agt_series_code: s.agt_series_code, sem_agt: !!s.sem_agt, proximo: s.ultimo_numero + 1, ultimoHash: s.ultimo_hash ?? "0" };
         });
         const pendentes = locais.some((f) => f.estado === "por_enviar" || f.estado === "recusado");
         const estado: Estado = {
@@ -232,7 +235,8 @@ export function prepararContingencia(eu: Eu, forcar = false): Promise<void> {
 
 // ------------------------------------------------------------------ pode emitir?
 
-export interface Prontidao { pode: boolean; motivo: string | null; avisar: string | null }
+/** semAgt: a escola não tem a AGT ligada; as facturas ficam só no BOSS, sem menção de contingência. */
+export interface Prontidao { pode: boolean; motivo: string | null; avisar: string | null; semAgt?: boolean }
 
 const ouvintesProntidao = new Set<() => void>();
 function avisarProntidao() { ouvintesProntidao.forEach((f) => f()); }
@@ -248,7 +252,7 @@ export async function prontidao(eu: Eu): Promise<Prontidao> {
   const ano = Number(hojeLuanda().slice(0, 4));
   const s = e.series.find((x) => x.ano === ano);
   if (!s) return { pode: false, motivo: "Este aparelho ainda não tem série para este ano. Abra a aplicação com internet.", avisar: null };
-  if (!s.agt_series_code) {
+  if (!s.agt_series_code && !s.sem_agt) {
     return { pode: false, motivo: e.motivo ? `A série deste aparelho ainda não está registada na AGT: ${e.motivo}` : "A série deste aparelho ainda não está registada na AGT. Abra a aplicação com internet.", avisar: null };
   }
   if (!e.cliente) return { pode: false, motivo: "Falta o cliente «Consumidor final» no BOSS.", avisar: null };
@@ -257,7 +261,7 @@ export async function prontidao(eu: Eu): Promise<Prontidao> {
   const recusada = (await facturasDoAparelho(eu)).find((f) => f.estado === "recusado");
   if (recusada) return { pode: false, motivo: `O BOSS recusou a factura ${recusada.full_number} emitida sem internet neste aparelho. Chame a direcção antes de emitir outra.`, avisar: null };
   const avisar = sem > e.avisoHoras * 60 * 60 * 1000 ? `Este aparelho está há ${Math.floor(sem / DIA) || 1} dia(s) sem ligação ao BOSS. Ao fim de ${e.limiteDias} dias deixa de emitir.` : null;
-  return { pode: true, motivo: null, avisar };
+  return { pode: true, motivo: null, avisar, semAgt: !!s.sem_agt };
 }
 
 // ------------------------------------------------------------------ o que há por receber (cópia)
@@ -408,7 +412,7 @@ export function emitirSemInternet(args: {
     };
     const registo: RegistoFactura = {
       chave: `${prefixoFacturas(c.empresa, c.ap)}${serie.id}:${String(numero).padStart(8, "0")}`,
-      serie: serie.id, numero, full_number: fullNumber, agt_series_code: serie.agt_series_code, data, feita_em: agora.toISOString(),
+      serie: serie.id, numero, full_number: fullNumber, agt_series_code: serie.agt_series_code, sem_agt: !!serie.sem_agt, data, feita_em: agora.toISOString(),
       total, hash, estado: "por_enviar", periodo: { ...periodo }, dados,
     };
     // A factura primeiro, o contador depois: se o aparelho desligar a meio, o número não fica perdido nem repetido.
@@ -438,7 +442,7 @@ export async function dadosDoTalaoSemInternet(eu: Eu, f: RegistoFactura): Promis
       document_type: "FR", status: "issued", invoice_number: f.numero, full_number: f.full_number,
       invoice_series: { agt_series_code: f.agt_series_code }, issue_date: f.data, currency: "AOA",
       subtotal: d.subtotal, total_vat: d.iva, total: f.total, retention_rate: 0, hash: f.hash,
-      notes: `${MENCAO} Aluno: ${d.aluno.nome} (processo n.º ${d.aluno.processo}).`,
+      notes: `${f.sem_agt ? "" : `${MENCAO} `}Aluno: ${d.aluno.nome} (processo n.º ${d.aluno.processo}).`,
     },
     items: d.linhas.map((l) => ({
       description: l.nome, quantity: l.quantidade, unit_price: l.preco, vat_rate: l.taxa, discount_percent: 0,
@@ -494,7 +498,8 @@ export function enviarContingencia(eu: Eu): Promise<void> {
         const r = data as { estado: "feito" | "aviso"; mensagem?: string | null; invoice_id: string; pagamento_id: string | null };
         // Recebida: os dados saem do aparelho (o talão reimprime-se do BOSS); fica só o número e o estado.
         await escrever("fila", f.chave, { ...f, estado: r.estado, mensagem: r.mensagem ?? null, invoice_id: r.invoice_id, pagamento_id: r.pagamento_id, enviada_em: new Date().toISOString(), dados: null });
-        enviarParaAgt(r.invoice_id);
+        // Série sem AGT (empresa sem a facturação electrónica ligada): a factura fica só no BOSS.
+        if (!f.sem_agt) enviarParaAgt(r.invoice_id);
         // O período sem internet (art. 18.º, n.º 4), da primeira à última factura que chegou.
         await supabase().schema("educacao").rpc("contingencia_periodo", {
           p_aparelho: c.ap, p_inicio: f.periodo.inicio, p_fim: f.feita_em, p_primeira: f.periodo.primeira, p_ultima: f.full_number,
