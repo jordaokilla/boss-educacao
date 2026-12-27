@@ -8,6 +8,7 @@ import type { Eu, Forma } from "@/lib/tipos";
 import { Carregar, Moldura } from "@/components/Moldura";
 import { BotaoTalao } from "@/components/BotaoTalao";
 import { Erro, ErroDeCarga, useAccao, useCarga } from "@/components/comum";
+import { ParaConferirCartao } from "@/components/ParaConferir";
 
 /** Fecho do dia da secretaria: o dinheiro por forma de pagamento, o que se recebeu e as facturas emitidas. */
 function Fecho({ eu }: { eu: Eu }) {
@@ -56,12 +57,16 @@ function Fecho({ eu }: { eu: Eu }) {
         )}
       </section>
 
+      {f.para_conferir && (
+        <ParaConferirCartao itens={f.para_conferir} podeConferir={eu.papel === "direccao"} onMudou={(novos) => setDados({ ...f, para_conferir: novos })} />
+      )}
+
       {f.ja_fechado ? (
         <p className="rounded-xl bg-success-soft px-4 py-3 text-sm font-semibold text-success">
           Este dia já está fechado{f.por && ` por ${f.por}`}{f.fechado_em && ` às ${hora(f.fechado_em)}`}.{f.nota && ` Nota: ${f.nota}`}
         </p>
       ) : (
-        <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); const r = await a.fazer(() => api.fechar(null, nota)); if (r) { setDados({ ...r, ja_fechado: true }); antigos.recarregar(); } }}>
+        <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); const r = await a.fazer(() => api.fechar(null, nota)); if (r) { setDados({ ...r, para_conferir: r.para_conferir ?? f.para_conferir, ja_fechado: true }); antigos.recarregar(); } }}>
           <p className="text-sm text-muted">Conte o numerário na gaveta: deve bater com o valor acima. Depois de fechar, o dia fica registado com o que se recebeu.</p>
           <textarea className="field" rows={2} maxLength={600} placeholder="Nota do dia (opcional)" aria-label="Nota do dia" value={nota} onChange={(e) => setNota(e.target.value)} />
           <Erro texto={a.erro} />

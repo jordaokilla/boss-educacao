@@ -214,6 +214,20 @@ export interface Fecho {
   nota?: string | null;
   fechado_em?: string;
   por?: string | null;
+  /** Só a partir da migração «cortar fraudes»: o que a direcção deve conferir no dia. */
+  para_conferir?: ParaConferir[];
+}
+
+/** Um registo para a direcção conferir: fica guardado, com quem fez e quem conferiu. */
+export interface ParaConferir {
+  id: string;
+  tipo: string;
+  mensagem: string;
+  valor: number | null;
+  hora: string;
+  por: string | null;
+  visto: boolean;
+  visto_por: string | null;
 }
 
 export interface FechoGuardado { dia: string; recebido: number; nota: string | null; fechado_em: string; por: string | null }

@@ -6,7 +6,7 @@ import type {
   AcessoDado, AcessosPortal, AvisoEscola, BoletimPortal, Conversa, EspacoForum, FaltasPortal, Forum, ParaAviso, PortalEu,
   PropinasPortal, ResumoPortal, TipoPortal,
   Aluno, AlunoDaTurma, AnoLectivo, Bolsa, Boletim, Chamada, Classe, Cliente, ContaAluno, Disciplina, Divida, DocIdent,
-  EncarregadoEncontrado, EstadoTrimestre, Eu, Faltas, Fecho, FechoGuardado, Forma, Marca, MembroEquipa, Nivel, Pagamento,
+  EncarregadoEncontrado, EstadoTrimestre, Eu, Faltas, Fecho, FechoGuardado, ParaConferir, Forma, Marca, MembroEquipa, Nivel, Pagamento,
   Painel, Papel, Pauta, PautaTurma, Pessoa, ProdutoBoss, TipoEscola, Turma, Turno, RespostaSemRede,
 } from "./tipos";
 
@@ -139,6 +139,7 @@ export const api = {
   fecho: (dia?: string | null) => rpc<Fecho>("fecho", { p_dia: dia ?? null }),
   fechar: (dia?: string | null, nota?: string | null) => rpc<Fecho>("fechar", { p_dia: dia ?? null, p_nota: nota ?? null }),
   fechos: () => rpc<FechoGuardado[]>("fechos"),
+  conferido: (id: string) => rpc<ParaConferir[]>("conferido", { p_id: id }),
 
   // --- presenças e notas
   chamada: (turma: string, dia?: string | null, disciplina?: string | null) => rpc<Chamada>("chamada", { p_turma: turma, p_dia: dia ?? null, p_disciplina: disciplina ?? null }),
